@@ -9,7 +9,7 @@ import { useTheme } from '../../utils/useTheme';
 import { useT, t } from '../../lib/i18n';
 import { useUserStore } from '../../store/userStore';
 import { scheduleDaily } from '../../lib/localNotifications';
-import { dailyReminderMessage, reminderLangFor } from '../../constants/reminderMessages';
+import { dailyReminderMessage } from '../../constants/reminderMessages';
 import {
   fetchNotificationPrefs,
   updateNotificationPrefs,
@@ -46,8 +46,7 @@ export default function NotificationsScreen() {
   const reminderHour = useUserStore((s) => s.reminderHour);
   const setDailyReminder = useUserStore((s) => s.setDailyReminder);
   const setReminderHour = useUserStore((s) => s.setReminderHour);
-  // Le message est écrit dans la langue de l'app (l'arabe reçoit l'anglais).
-  const reminderLang = reminderLangFor(useUserStore((s) => s.language));
+  // Le message du rappel quotidien est basé sur la langue du téléphone.
 
   // Alerte de série : serveur.
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
@@ -96,8 +95,8 @@ export default function NotificationsScreen() {
    * notification quotidienne répète sinon le même texte tous les jours.
    */
   const reschedule = useCallback((on: boolean, hour: number) => {
-    void scheduleDaily('daily-reminder', on, hour, dailyReminderMessage(reminderLang));
-  }, [reminderLang]);
+    void scheduleDaily('daily-reminder', on, hour, dailyReminderMessage());
+  }, []);
 
   /**
    * Persiste une préférence de rappel côté serveur.

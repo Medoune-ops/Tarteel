@@ -23,6 +23,8 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('../lib/i18n', () => ({
   t: (key: string, vars?: { name?: string }) => (vars?.name ? `${key}:${vars.name}` : key),
+  tDevice: (key: string, vars?: { name?: string; m?: number }) =>
+    vars?.name ? `${key}:${vars.name}${vars.m != null ? `:${vars.m}` : ''}` : key,
 }));
 
 import * as Notifications from 'expo-notifications';

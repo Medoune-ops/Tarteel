@@ -10,6 +10,7 @@
  * la langue du SYSTÈME (voir userStore). L'arabe n'ayant pas encore de
  * dictionnaire complet, il retombe sur l'anglais pour l'interface.
  */
+import { getLocales } from 'expo-localization';
 import { useUserStore } from '../store/userStore';
 
 const fr = {
@@ -1437,7 +1438,7 @@ const fr = {
   "lectureNumero.playFull": "Écouter la sourate en entier",
   "lectureNumero.audioSoon": "Récitation audio bientôt disponible pour cette sourate.",
   "tajwid.audioAlertTitle": "Écoute audio",
-  "tajwid.audioAlertMessage": "L'écoute du Coran nécessite un development build (npx expo run:android). Indisponible dans Expo Go.",
+  "tajwid.audioAlertMessage": "L'écoute du Coran est momentanément indisponible. Réessaie après avoir redémarré l'application ; si le problème persiste, contacte-nous.",
   "tajwid.audioBrokenMessage": "L'écoute est momentanément indisponible sur cet appareil. Ce n'est pas normal. Réessaie après avoir redémarré l'application ; si le problème persiste, contacte-nous.",
   "tajwid.versetsCount": "{n} versets",
   "tajwid.headerTitle": "Écoute du Coran",
@@ -1445,7 +1446,7 @@ const fr = {
   "tajwid.loadError": "Impossible de charger les sourates.",
   "tajwid.retry": "Réessayer",
   "tajwid.loading": "Chargement des sourates…",
-  "tajwid.previewNotice": "Aperçu · l'écoute audio nécessite un development build",
+  "tajwid.previewNotice": "Aperçu · l'écoute audio arrive bientôt",
   "tajwid.previewNoticeBroken": "Écoute momentanément indisponible sur cet appareil",
   "tajwid.reciter": "Récitateur",
   "tajwid.offlineReciter": "Hors-ligne · Cheikh Sudais uniquement",
@@ -3233,7 +3234,7 @@ const en: Dict = {
   "lectureNumero.playFull": "Listen to the full surah",
   "lectureNumero.audioSoon": "Audio recitation coming soon for this surah.",
   "tajwid.audioAlertTitle": "Audio playback",
-  "tajwid.audioAlertMessage": "Listening to the Quran requires a development build (npx expo run:android). Not available in Expo Go.",
+  "tajwid.audioAlertMessage": "Quran playback is temporarily unavailable. Try again after restarting the app; if it persists, please contact us.",
   "tajwid.audioBrokenMessage": "Playback is temporarily unavailable on this device. This isn't expected. Try again after restarting the app; if it persists, please contact us.",
   "tajwid.versetsCount": "{n} verses",
   "tajwid.headerTitle": "Quran listening",
@@ -3241,7 +3242,7 @@ const en: Dict = {
   "tajwid.loadError": "Couldn't load the surahs.",
   "tajwid.retry": "Retry",
   "tajwid.loading": "Loading surahs…",
-  "tajwid.previewNotice": "Preview · audio playback requires a development build",
+  "tajwid.previewNotice": "Preview · audio playback coming soon",
   "tajwid.previewNoticeBroken": "Playback temporarily unavailable on this device",
   "tajwid.reciter": "Reciter",
   "tajwid.offlineReciter": "Offline · Sheikh Sudais only",
@@ -3614,14 +3615,37 @@ const en: Dict = {
 // L'interface arabe n'est pas encore traduite → anglais en attendant.
 const DICTS: Record<'fr' | 'en' | 'ar', Dict> = { fr, en, ar: en };
 
+/**
+ * Les dictionnaires, exposés pour le test de non-régression App Store
+ * (guideline 2.3.10 — Accurate Metadata) : aucun texte VISIBLE par
+ * l'utilisateur ne doit mentionner une plateforme tierce (Android, Google
+ * Play, APK…). Voir __tests__/NoThirdPartyPlatformText.test.ts.
+ */
+export const dictionaries = DICTS;
+
 function interpolate(text: string, vars?: Record<string, string | number>): string {
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m));
 }
 
+/** Langue du téléphone (fr/en), utilisée pour les notifications locales. */
+export function getDeviceLanguage(): 'fr' | 'en' {
+  try {
+    return getLocales()[0]?.languageCode === 'fr' ? 'fr' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 /** Traduction hors composant (Alert, callbacks…) — lit la langue du store. */
 export function t(key: I18nKey, vars?: Record<string, string | number>): string {
   const lang = useUserStore.getState().language;
+  return interpolate((DICTS[lang] ?? fr)[key] ?? fr[key], vars);
+}
+
+/** Traduction basée sur la langue du téléphone (notifications). */
+export function tDevice(key: I18nKey, vars?: Record<string, string | number>): string {
+  const lang = getDeviceLanguage();
   return interpolate((DICTS[lang] ?? fr)[key] ?? fr[key], vars);
 }
 

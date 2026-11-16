@@ -20,7 +20,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { computePrayerTimes, type PrayerName } from '../constants/prayerTimes';
-import { t } from './i18n';
+import { tDevice } from './i18n';
 
 /** Nom du fichier embarqué via le plugin expo-notifications (app.json). */
 export const PRAYER_SOUND = 'prayer_reminder.wav';
@@ -52,13 +52,13 @@ export async function requestReminderPermission(): Promise<boolean> {
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: t('prayer.reminder.channelName'),
+    name: tDevice('prayer.reminder.channelName'),
     importance: Notifications.AndroidImportance.HIGH,
     sound: PRAYER_SOUND,
     vibrationPattern: [0, 250, 250, 250],
   });
   await Notifications.setNotificationChannelAsync(PRE_CHANNEL_ID, {
-    name: t('prayer.reminder.preChannelName'),
+    name: tDevice('prayer.reminder.preChannelName'),
     importance: Notifications.AndroidImportance.DEFAULT ?? 3,
   });
 }
@@ -94,12 +94,12 @@ async function reschedule(cfg: ReminderConfig, now: Date): Promise<void> {
     day.setDate(now.getDate() + d);
     for (const slot of computePrayerTimes(cfg.latitude, cfg.longitude, day)) {
       if (!cfg.prayers[slot.name] || slot.time.getTime() <= now.getTime()) continue;
-      const name = t(`prayer.name.${slot.name}`);
+      const name = tDevice(`prayer.name.${slot.name}`);
       await Notifications.scheduleNotificationAsync({
         identifier: `${ID_PREFIX}${slot.name}-${slot.time.getTime()}`,
         content: {
-          title: t('prayer.reminder.title', { name }),
-          body: t('prayer.reminder.body', { name }),
+          title: tDevice('prayer.reminder.title', { name }),
+          body: tDevice('prayer.reminder.body', { name }),
           sound: PRAYER_SOUND,
         },
         trigger: {
@@ -117,8 +117,8 @@ async function reschedule(cfg: ReminderConfig, now: Date): Promise<void> {
         await Notifications.scheduleNotificationAsync({
           identifier: `${ID_PREFIX}${slot.name}-pre-${at.getTime()}`,
           content: {
-            title: t('prayer.reminder.preTitle', { name, m: before }),
-            body: t('prayer.reminder.preBody', { name }),
+            title: tDevice('prayer.reminder.preTitle', { name, m: before }),
+            body: tDevice('prayer.reminder.preBody', { name }),
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,

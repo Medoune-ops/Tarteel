@@ -165,6 +165,19 @@ export function reminderLangFor(appLanguage: string): ReminderLang {
   return appLanguage === 'fr' ? 'fr' : 'en';
 }
 
+/** Langue des rappels selon la langue du téléphone. */
+export function reminderLangForDevice(): ReminderLang {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getLocales } = require('expo-localization') as {
+      getLocales: () => { languageCode?: string | null }[];
+    };
+    return getLocales()[0]?.languageCode === 'fr' ? 'fr' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 /**
  * Un message au hasard, dans la langue demandée — comme le fait le serveur à
  * chaque envoi.
@@ -175,10 +188,11 @@ export function reminderLangFor(appLanguage: string): ReminderLang {
  * `restoreLocalNotifications`), ce qui renouvelle le message.
  */
 export function dailyReminderMessage(
-  lang: ReminderLang = 'fr',
+  lang?: ReminderLang,
   rng: () => number = Math.random,
 ): { title: string; body: string } {
-  const list = lang === 'en' ? REMINDER_MESSAGES_EN : REMINDER_MESSAGES;
+  const resolved = lang ?? reminderLangForDevice();
+  const list = resolved === 'en' ? REMINDER_MESSAGES_EN : REMINDER_MESSAGES;
   const body = list[Math.floor(rng() * list.length)] ?? list[0];
   return { title: REMINDER_TITLE, body };
 }

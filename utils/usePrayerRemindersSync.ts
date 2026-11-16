@@ -52,17 +52,12 @@ export function usePrayerRemindersSync() {
         sync();
       }
     });
-    // Le texte des notifications est figé à la programmation : nouvelle langue → reprogrammer.
-    const unsubLang = useUserStore.subscribe((s, prev) => {
-      if (s.language !== prev.language) sync();
-    });
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active' && Date.now() - lastSyncAt.current > FOREGROUND_MIN_INTERVAL_MS) sync();
     });
 
     return () => {
       unsubPrayer();
-      unsubLang();
       appState.remove();
     };
   }, []);
