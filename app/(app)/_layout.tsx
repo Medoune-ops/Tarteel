@@ -122,10 +122,10 @@ function useSyncPendingLessons() {
 }
 
 // Intervalle de polling du cadeau admin en attente — voir usePendingGiftPolling.
-const PENDING_GIFT_POLL_MS = 15_000;
+const PENDING_GIFT_POLL_MS = 60_000;
 
 /**
- * Poll GET /me/pending-gift toutes les 15s tant que l'app est au premier plan,
+ * Poll GET /me/pending-gift toutes les 60s tant que l'app est au premier plan,
  * pour détecter un cadeau admin (cœurs/gemmes/premium offert depuis le
  * back-office, voir adminUsers.service.ts::notifyGrant) et déclencher la
  * modale cadeau animée en quasi temps réel. Choix polling plutôt que push :

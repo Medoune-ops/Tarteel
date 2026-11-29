@@ -1,6 +1,8 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 
+const debug = (...args: unknown[]) => { if (__DEV__) console.log(...args); };
+
 /**
  * Sons UI de l'app (effets ponctuels : bonne/mauvaise réponse, fin de leçon…).
  * Fichiers générés dans assets/sounds/.
@@ -44,14 +46,14 @@ export async function preloadSounds() {
   try {
     await setAudioModeAsync({ playsInSilentMode: true });
   } catch (e) {
-    console.log('[sounds] setAudioModeAsync failed', e);
+    debug('[sounds] setAudioModeAsync failed', e);
   }
   // Crée un player par son et le met en cache.
   for (const name of Object.keys(SOUND_SOURCES) as SoundName[]) {
     try {
       playerCache[name] = createAudioPlayer(SOUND_SOURCES[name]);
     } catch (e) {
-      console.log('[sounds] preload failed', name, e);
+      debug('[sounds] preload failed', name, e);
     }
   }
 }
@@ -68,10 +70,10 @@ export function playSound(name: SoundName) {
       // Remet à zéro puis joue — évite d'attendre la fin si on rappelle vite.
       cached.seekTo(0);
       cached.play();
-      console.log('[sounds] play', name);
+      debug('[sounds] play', name);
       return;
     } catch (e) {
-      console.log('[sounds] cached play failed, fallback', name, e);
+      debug('[sounds] cached play failed, fallback', name, e);
     }
   }
   // Fallback : player éphémère (premier lancement avant preload ou erreur cache).
@@ -85,7 +87,7 @@ export function playSound(name: SoundName) {
     });
     player.play();
   } catch (e) {
-    console.log('[sounds] play failed', name, e);
+    debug('[sounds] play failed', name, e);
   }
 }
 
@@ -103,7 +105,7 @@ let remoteRate = 1;
 /** Applique la vitesse courante à un player fraîchement créé (correction de pitch). */
 function applyRate(player: AudioPlayer) {
   if (remoteRate === 1) return;
-  try { player.setPlaybackRate(remoteRate, 'high'); } catch (e) { console.log('[sounds] setPlaybackRate failed', e); }
+  try { player.setPlaybackRate(remoteRate, 'high'); } catch (e) { debug('[sounds] setPlaybackRate failed', e); }
 }
 
 /**
@@ -113,7 +115,7 @@ function applyRate(player: AudioPlayer) {
 export function setRemotePlaybackRate(rate: number) {
   remoteRate = rate;
   if (remotePlayer) {
-    try { remotePlayer.setPlaybackRate(rate, 'high'); } catch (e) { console.log('[sounds] setPlaybackRate failed', e); }
+    try { remotePlayer.setPlaybackRate(rate, 'high'); } catch (e) { debug('[sounds] setPlaybackRate failed', e); }
   }
 }
 
@@ -161,7 +163,7 @@ export function playRemoteAudio(source?: string | number | null): boolean {
     player.play();
     return true;
   } catch (e) {
-    console.log('[sounds] remote play failed', source, e);
+    debug('[sounds] remote play failed', source, e);
     return false;
   }
 }
@@ -198,7 +200,7 @@ export function playRemoteAudioAsync(url?: string | null | number): Promise<void
       });
       player.play();
     } catch (e) {
-      console.log('[sounds] remote play async failed', url, e);
+      debug('[sounds] remote play async failed', url, e);
       remoteResolve = null;
       resolve();
     }
@@ -210,7 +212,7 @@ export function vibrateError() {
   try {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   } catch (e) {
-    console.log('[haptics] error failed', e);
+    debug('[haptics] error failed', e);
   }
 }
 
@@ -219,7 +221,7 @@ export function vibrateSuccess() {
   try {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   } catch (e) {
-    console.log('[haptics] success failed', e);
+    debug('[haptics] success failed', e);
   }
 }
 
@@ -319,7 +321,7 @@ export function finishFeedback(): () => void {
       try {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch (e) {
-        console.log('[haptics] opening failed', e);
+        debug('[haptics] opening failed', e);
       }
     }, 355),
     ...FINISH_PULSES.map(({ at, force }) =>
@@ -327,7 +329,7 @@ export function finishFeedback(): () => void {
         try {
           void Haptics.impactAsync(IMPACT_BY_FORCE[force]);
         } catch (e) {
-          console.log('[haptics] pulse failed', e);
+          debug('[haptics] pulse failed', e);
         }
       }, at),
     ),

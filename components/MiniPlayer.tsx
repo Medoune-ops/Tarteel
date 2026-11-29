@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -16,8 +17,33 @@ export default function MiniPlayer() {
   const pathname = usePathname();
   const T = useTheme();
   const track = useActiveTrack();
-  const { position, duration } = useProgress(500);
+  const { position, duration } = useProgress(1000);
   const { playing } = useIsPlaying();
+
+  const handlePress = useCallback(() => {
+    router.push('/(app)/coran-player');
+  }, [router]);
+
+  const handlePrev = useCallback((e: any) => {
+    e.stopPropagation();
+    audioControls.skipToPrevious();
+  }, []);
+
+  const handlePlayPause = useCallback((e: any) => {
+    e.stopPropagation();
+    if (playing) audioControls.pause();
+    else audioControls.play();
+  }, [playing]);
+
+  const handleNext = useCallback((e: any) => {
+    e.stopPropagation();
+    audioControls.skipToNext();
+  }, []);
+
+  const handleStop = useCallback((e: any) => {
+    e.stopPropagation();
+    audioControls.stop();
+  }, []);
 
   // Masqué sur le lecteur plein écran, et sur l'Écoute du Coran qui affiche
   // son propre mini-lecteur (maquette dédiée).
@@ -29,7 +55,7 @@ export default function MiniPlayer() {
   return (
     <Pressable
       style={[styles.wrap, { backgroundColor: T.cardBg, borderColor: T.border, bottom: hasTabBar ? 84 : 16 }]}
-      onPress={() => router.push('/(app)/coran-player')}
+      onPress={handlePress}
     >
       <View style={[styles.progressTrack, { backgroundColor: T.selectorBg }]}>
         <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
@@ -42,20 +68,20 @@ export default function MiniPlayer() {
           <Text style={[styles.title, { color: T.text }]} numberOfLines={1}>{track.title ?? ''}</Text>
           <Text style={[styles.artist, { color: T.textSecondary }]} numberOfLines={1}>{track.artist ?? ''}</Text>
         </View>
-        <Pressable hitSlop={10} onPress={(e) => { e.stopPropagation(); audioControls.skipToPrevious(); }}>
+        <Pressable hitSlop={10} onPress={handlePrev}>
           <Feather name="skip-back" size={20} color={T.text} />
         </Pressable>
         <Pressable
           hitSlop={10}
           style={styles.playBtn}
-          onPress={(e) => { e.stopPropagation(); playing ? audioControls.pause() : audioControls.play(); }}
+          onPress={handlePlayPause}
         >
           <Feather name={playing ? 'pause' : 'play'} size={18} color="#fff" />
         </Pressable>
-        <Pressable hitSlop={10} onPress={(e) => { e.stopPropagation(); audioControls.skipToNext(); }}>
+        <Pressable hitSlop={10} onPress={handleNext}>
           <Feather name="skip-forward" size={20} color={T.text} />
         </Pressable>
-        <Pressable hitSlop={10} onPress={(e) => { e.stopPropagation(); audioControls.stop(); }}>
+        <Pressable hitSlop={10} onPress={handleStop}>
           <Feather name="x" size={20} color={T.textSecondary} />
         </Pressable>
       </View>
