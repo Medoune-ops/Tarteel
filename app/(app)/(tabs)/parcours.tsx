@@ -143,8 +143,8 @@ function BadgeIcon({ glyph, color, size = 26 }: { glyph: BadgeGlyph; color: stri
 /** Icônes des leçons terminées, dans l'ordre de la maquette. */
 const DONE_GLYPHS: BadgeGlyph[] = ['star', 'book-open', 'type'];
 
-function FlowerNode({ node, index, isLast, isDark, accent, onPress }: {
-  node: ParcoursNode; index: number; isLast: boolean; isDark: boolean; accent: string; onPress: () => void;
+const FlowerNode = memo(function FlowerNode({ node, index, isLast, isDark, accent, onPress }: {
+  node: ParcoursNode; index: number; isLast: boolean; isDark: boolean; accent: string; onPress: (n: ParcoursNode) => void;
 }) {
   const { state } = node;
   const [c1, c2, c3, side, rim, hi] = flowerPalette(state, isDark, accent);
@@ -184,7 +184,7 @@ function FlowerNode({ node, index, isLast, isDark, accent, onPress }: {
   const onPressOut = () => { press.value = withSpring(1, { damping: 7, stiffness: 260 }); };
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    onPress();
+    onPress(node);
   };
 
   return (
@@ -240,7 +240,7 @@ function FlowerNode({ node, index, isLast, isDark, accent, onPress }: {
       <BadgeIcon glyph={glyph} color={locked ? (isDark ? '#57536B' : '#A9A4B8') : '#fff'} />
     </AnimatedPressable>
   );
-}
+});
 
 // Teintes d'étoiles dorées éclatantes — cyclées sur les croissants/étoiles/
 // points du ciel en premium plutôt qu'une seule couleur plate.
@@ -1239,7 +1239,7 @@ const SectionBlock = memo(function SectionBlock({
                   isLast={i === section.nodes.length - 1}
                   isDark={theme.isDark}
                   accent={section.couleur}
-                  onPress={() => onNodeTap(node)}
+                  onPress={onNodeTap}
                 />
               </View>
               {content && (
@@ -1551,11 +1551,14 @@ export default function ParcoursScreen() {
     const idx = viewableItems
       .filter((v) => v.isViewable && v.index != null)
       .map((v) => v.index as number);
-    if (idx.length > 0) setVisibleSectionIndex(Math.min(...idx));
+    if (idx.length > 0) {
+      const minIdx = Math.min(...idx);
+      setVisibleSectionIndex((prev) => (prev === minIdx ? prev : minIdx));
+    }
   }).current;
-  // Dès qu'un pixel d'une section est visible elle compte : la carte bascule
-  // quand la section précédente a entièrement quitté le haut de la liste.
-  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 0, minimumViewTime: 0 }).current;
+  // Dès qu'un pixel d'une section est visible elle compte : seuil à 10% avec délai
+  // 100ms pour éviter de mitrailler des setState inutiles pendant le défilement Android.
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 10, minimumViewTime: 100 }).current;
   // Bulle « Commencer » : ouverte seulement au toucher d'un nœud (re-toucher la ferme).
   const [openNodeId, setOpenNodeId] = useState<string | null>(null);
   const toggleNode = useCallback((n: ParcoursNode) => {
@@ -1685,6 +1688,9 @@ export default function ParcoursScreen() {
     });
   }, [isPremium, hearts, router]);
 
+  const openNodeIdRef = useRef(openNodeId);
+  openNodeIdRef.current = openNodeId;
+
   const renderItem = useCallback(
     ({ item, index }: { item: ParcoursSection; index: number }) => (
       <SectionBlock
@@ -1693,11 +1699,11 @@ export default function ParcoursScreen() {
         onLessonPress={openLesson}
         theme={T}
         onActiveNodeLayout={index === activeSectionIndex ? handleActiveNodeLayout : undefined}
-        openNodeId={openNodeId && item.nodes.some((x) => x.id === openNodeId) ? openNodeId : null}
+        openNodeId={openNodeIdRef.current && item.nodes.some((x) => x.id === openNodeIdRef.current) ? openNodeIdRef.current : null}
         onNodeTap={toggleNode}
       />
     ),
-    [openLesson, T, activeSectionIndex, handleActiveNodeLayout, openNodeId, toggleNode],
+    [openLesson, T, activeSectionIndex, handleActiveNodeLayout, toggleNode],
   );
 
   // Mémoïsé comme renderItem juste au-dessus : sans useCallback, le FlatList
@@ -1715,23 +1721,26 @@ export default function ParcoursScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: T.pageBg }]}>
-      {/* Panorama décoratif. Il était enveloppé dans une View
-          `renderToHardwareTextureAndroid` pour tenter de corriger la lenteur
-          en mode sombre : sans objet maintenant que les étoiles ne
-          s'animent plus sur Android (voir Twinkle), et même
-          contre-productif tant qu'elles s'animaient — figer en texture GPU
-          un contenu qui change à chaque frame ne fait que réinvalider la
-          texture. La prop était ignorée sur iOS : son retrait ne change
-          donc rien au rendu iPhone. */}
-      <MeccaSkyline
-        width={width}
-        height={height}
-        color={T.skyline}
-        shadowColor={T.skylineShadow}
-        opacity={T.isDark ? 0.3 : 0.22}
-        lit={isPremium}
-        isDark={T.isDark}
-      />
+      {/* Panorama décoratif : sur Android, on active la texture GPU matérielle
+          (renderToHardwareTextureAndroid) maintenant que les étoiles ne s'animent
+          plus sur Android (Twinkle est statique sur Android). Cela permet à Android
+          de mettre en cache l'ensemble des ~250 tracés SVG dans une texture FBO au
+          lieu de redessiner tous les vecteurs SVG à chaque frame de scroll. */}
+      <View
+        style={StyleSheet.absoluteFillObject}
+        pointerEvents="none"
+        renderToHardwareTextureAndroid={Platform.OS === 'android'}
+      >
+        <MeccaSkyline
+          width={width}
+          height={height}
+          color={T.skyline}
+          shadowColor={T.skylineShadow}
+          opacity={T.isDark ? 0.3 : 0.22}
+          lit={isPremium}
+          isDark={T.isDark}
+        />
+      </View>
 
       {/* Barre du haut : série, XP, gemmes et cœurs. Fixe, ne défile pas. */}
       <View
@@ -1814,6 +1823,7 @@ export default function ParcoursScreen() {
         <FlatList
           ref={listRef}
           data={sections}
+          extraData={openNodeId}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.scroll}

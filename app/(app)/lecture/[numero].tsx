@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, memo } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -7,7 +7,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import DeviceStatusBar from '../../../components/StatusBar';
-import { fetchVersets, type SourateVersets } from '../../../lib/api';
+import { fetchVersets, type SourateVersets, type Verset } from '../../../lib/api';
 import { swrFetch } from '../../../lib/api/swr';
 import { playRemoteAudioAsync, stopRemoteAudio } from '../../../constants/sounds';
 import { useTheme } from '../../../utils/useTheme';
@@ -157,16 +157,26 @@ export default function LectureSourateScreen() {
     // Relance depuis le début si la sourate a été écoutée jusqu'au bout.
     playFrom(finishedRef.current ? 0 : current);
   };
-  const jumpTo = (i: number) => {
+  const jumpTo = useCallback((i: number) => {
     const target = Math.max(0, Math.min(total - 1, i));
     finishedRef.current = false;
     if (playing) playFrom(target);
     else setCurrent(target);
-  };
+  }, [total, playing, playFrom]);
+
   const toggleLoop = () => {
     loopRef.current = !loopRef.current;
     setLoop(loopRef.current);
   };
+
+  const handleVersePress = useCallback((i: number) => {
+    if (hasAudio) playFrom(i);
+    else jumpTo(i);
+  }, [hasAudio, playFrom, jumpTo]);
+
+  const handleVerseLayout = useCallback((i: number, y: number) => {
+    verseY.current[i] = y;
+  }, []);
 
   if (error) {
     return (
@@ -246,52 +256,23 @@ export default function LectureSourateScreen() {
           {!hasAudio && (
             <Text style={[styles.hint, { color: P.muted }]}>{tr('lectureNumero.audioSoon')}</Text>
           )}
-          {data.versets.map((v, i) => {
-            const cur = i === current;
-            return (
-              <Pressable
-                key={v.id}
-                onLayout={(e) => { verseY.current[i] = e.nativeEvent.layout.y; }}
-                onPress={() => (hasAudio ? playFrom(i) : jumpTo(i))}
-                style={[
-                  styles.verse,
-                  { backgroundColor: cur ? P.curBg : P.card },
-                  cur ? [styles.verseCur, { borderColor: P.accent, shadowColor: P.accent }]
-                    : T.isDark ? styles.borderDark : styles.shadow,
-                ]}
-              >
-                <View style={styles.verseTop}>
-                  <Text
-                    style={[
-                      styles.versePill,
-                      { backgroundColor: cur ? P.accent : P.accentSoft, color: cur ? '#fff' : P.accent },
-                    ]}
-                  >
-                    {tr('lectureNumero.verseLabel', { n: v.numero })}
-                  </Text>
-                  {cur && playing ? (
-                    <View style={styles.eq}>
-                      <View style={[styles.eqBar, { height: 7, backgroundColor: P.accent }]} />
-                      <View style={[styles.eqBar, { height: 14, backgroundColor: P.accent }]} />
-                      <View style={[styles.eqBar, { height: 10, backgroundColor: P.accent }]} />
-                    </View>
-                  ) : null}
-                </View>
-                <Text
-                  style={[
-                    styles.arabe,
-                    { fontSize: arSize, lineHeight: Math.round(arSize * 1.9), color: cur ? P.accent : P.ink },
-                  ]}
-                >
-                  {v.texteArabe}{' '}
-                  <Text style={{ fontSize: arSize * 0.8, color: P.accent }}>﴿{arabicDigits(v.numero)}﴾</Text>
-                </Text>
-                {canTranslate && showTranslation && v.traduction?.texte ? (
-                  <Text style={[styles.traduction, { color: P.muted }]}>{v.traduction.texte}</Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
+          {data.versets.map((v, i) => (
+            <VerseRowItem
+              key={v.id}
+              v={v}
+              i={i}
+              cur={i === current}
+              playing={playing}
+              arSize={arSize}
+              canTranslate={canTranslate}
+              showTranslation={showTranslation}
+              P={P}
+              isDark={T.isDark}
+              verseLabel={tr('lectureNumero.verseLabel', { n: v.numero })}
+              onPress={handleVersePress}
+              onLayout={handleVerseLayout}
+            />
+          ))}
         </View>
       </ScrollView>
 
@@ -356,6 +337,77 @@ export default function LectureSourateScreen() {
     </View>
   );
 }
+
+const VerseRowItem = memo(function VerseRowItem({
+  v,
+  i,
+  cur,
+  playing,
+  arSize,
+  canTranslate,
+  showTranslation,
+  P,
+  isDark,
+  verseLabel,
+  onPress,
+  onLayout,
+}: {
+  v: Verset;
+  i: number;
+  cur: boolean;
+  playing: boolean;
+  arSize: number;
+  canTranslate: boolean;
+  showTranslation: boolean;
+  P: Palette;
+  isDark: boolean;
+  verseLabel: string;
+  onPress: (i: number) => void;
+  onLayout: (i: number, y: number) => void;
+}) {
+  return (
+    <Pressable
+      onLayout={(e) => onLayout(i, e.nativeEvent.layout.y)}
+      onPress={() => onPress(i)}
+      style={[
+        styles.verse,
+        { backgroundColor: cur ? P.curBg : P.card },
+        cur ? [styles.verseCur, { borderColor: P.accent, shadowColor: P.accent }]
+          : isDark ? styles.borderDark : styles.shadow,
+      ]}
+    >
+      <View style={styles.verseTop}>
+        <Text
+          style={[
+            styles.versePill,
+            { backgroundColor: cur ? P.accent : P.accentSoft, color: cur ? '#fff' : P.accent },
+          ]}
+        >
+          {verseLabel}
+        </Text>
+        {cur && playing ? (
+          <View style={styles.eq}>
+            <View style={[styles.eqBar, { height: 7, backgroundColor: P.accent }]} />
+            <View style={[styles.eqBar, { height: 14, backgroundColor: P.accent }]} />
+            <View style={[styles.eqBar, { height: 10, backgroundColor: P.accent }]} />
+          </View>
+        ) : null}
+      </View>
+      <Text
+        style={[
+          styles.arabe,
+          { fontSize: arSize, lineHeight: Math.round(arSize * 1.9), color: cur ? P.accent : P.ink },
+        ]}
+      >
+        {v.texteArabe}{' '}
+        <Text style={{ fontSize: arSize * 0.8, color: P.accent }}>﴿{arabicDigits(v.numero)}﴾</Text>
+      </Text>
+      {canTranslate && showTranslation && v.traduction?.texte ? (
+        <Text style={[styles.traduction, { color: P.muted }]}>{v.traduction.texte}</Text>
+      ) : null}
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, memo } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -63,7 +63,7 @@ export default function SourateReaderScreen() {
     if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 90), animated: true });
   }, [playing]);
 
-  const playWord = (versetId: string, position: number, url: string | null) => {
+  const playWord = useCallback((versetId: string, position: number, url: string | null) => {
     if (!url) return;
     // Un tap manuel prend la main sur l'auto-lecture.
     if (autoRef.current) stopAuto();
@@ -72,12 +72,12 @@ export default function SourateReaderScreen() {
     playRemoteAudio(url);
     // Repère visuel court (l'audio d'un mot dure < 2 s).
     setTimeout(() => setPlaying((p) => (p === key ? null : p)), 1500);
-  };
+  }, [stopAuto]);
 
-  const playVerse = (url: string | null) => {
+  const playVerse = useCallback((url: string | null) => {
     if (autoRef.current) stopAuto();
     if (url) playRemoteAudio(url);
-  };
+  }, [stopAuto]);
 
   // Lance la lecture continue : enchaîne tous les mots (avec audio) de tous les
   // versets, dans l'ordre, en déplaçant le surlignage au fil de la récitation.
@@ -153,27 +153,30 @@ export default function SourateReaderScreen() {
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.hint}>{tr('sourateDetail.hint')}</Text>
-        {data.versets.map((v) => (
-          <VerseCard
-            key={v.id}
-            verset={v}
-            playing={playing}
-            onWord={playWord}
-            onVerse={playVerse}
-            onLayoutY={(y) => { verseY.current[v.id] = y; }}
-          />
-        ))}
+        {data.versets.map((v) => {
+          const activeWordPos = playing && playing.startsWith(`${v.id}:`) ? Number(playing.split(':')[1]) : null;
+          return (
+            <VerseCard
+              key={v.id}
+              verset={v}
+              activeWordPos={activeWordPos}
+              onWord={playWord}
+              onVerse={playVerse}
+              onLayoutY={(y) => { verseY.current[v.id] = y; }}
+            />
+          );
+        })}
         <View style={{ height: 30 }} />
       </ScrollView>
     </View>
   );
 }
 
-function VerseCard({
-  verset, playing, onWord, onVerse, onLayoutY,
+const VerseCard = memo(function VerseCard({
+  verset, activeWordPos, onWord, onVerse, onLayoutY,
 }: {
   verset: Verset;
-  playing: string | null;
+  activeWordPos: number | null;
   onWord: (versetId: string, position: number, url: string | null) => void;
   onVerse: (url: string | null) => void;
   onLayoutY: (y: number) => void;
@@ -193,7 +196,7 @@ function VerseCard({
       <View style={styles.wordsRow}>
         {verset.mots.length > 0
           ? verset.mots.map((m) => {
-              const active = playing === `${verset.id}:${m.position}`;
+              const active = activeWordPos === m.position;
               return (
                 <Pressable
                   key={m.position}
@@ -216,7 +219,7 @@ function VerseCard({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#EDEDF2' },

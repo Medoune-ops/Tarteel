@@ -52,6 +52,10 @@ it('Tajwid montre le design (liste + récitateurs) + bannière quand l’audio n
   expect(all).toContain('Abdul Basit');
   expect(all).toContain('الفاتحة');
   // …avec une bannière d'aperçu (pas de blocage plein écran).
-  expect(all).toContain('development build');
+  // ⚠️ Aucune mention de plateforme tierce (Android, Expo Go, « development build ») :
+  //    l'app est en cours de revue App Store et la guideline 2.3.10 sanctionne
+  //    toute référence hors App Store visible par l'utilisateur.
+  expect(all).toContain('arrive bientôt');
+  expect(all).not.toMatch(/Android|Expo Go|development build|run:android/i);
   act(() => { r?.unmount(); });
 });

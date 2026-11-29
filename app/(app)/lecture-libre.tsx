@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import { View, Text, Pressable, TextInput, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, TextInput, FlatList, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -105,7 +105,7 @@ export default function LectureLibreScreen() {
   const shadow = T.isDark ? styles.borderDark : styles.shadow;
   const lastIndex = filtered.length - 1;
 
-  const renderRow = ({ item, index }: { item: SourateListItem; index: number }) => {
+  const renderRow = useCallback(({ item, index }: { item: SourateListItem; index: number }) => {
     const cur = last?.numero === item.numero;
     const sens = sourateMeaningLine(item.numero, language);
     const place =
@@ -152,7 +152,7 @@ export default function LectureLibreScreen() {
         </Pressable>
       </View>
     );
-  };
+  }, [last, language, tr, P, lastIndex, router]);
 
   const resumePct = last ? Math.min(100, (last.verset / Math.max(1, last.total)) * 100) : 0;
 
@@ -253,9 +253,10 @@ export default function LectureLibreScreen() {
               </Text>
             </View>
           }
-          initialNumToRender={10}
-          maxToRenderPerBatch={12}
-          windowSize={11}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
         />
       )}
     </View>

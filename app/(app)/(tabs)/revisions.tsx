@@ -4,7 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, memo } from 'react';
 import DeviceStatusBar from '../../../components/StatusBar';
 import { useTheme } from '../../../utils/useTheme';
 import { useScrollToTopOnTabPress } from '../../../utils/useScrollToTopOnTabPress';
@@ -89,7 +89,7 @@ interface SourateRow {
   revision: SourateRevisionView | null;
 }
 
-function ScoreRing({ score, color, trackColor }: { score: number; color: string; trackColor: string }) {
+const ScoreRing = memo(function ScoreRing({ score, color, trackColor }: { score: number; color: string; trackColor: string }) {
   const r = 18;
   const circ = 2 * Math.PI * r;
   const dash = (score / 100) * circ;
@@ -105,10 +105,10 @@ function ScoreRing({ score, color, trackColor }: { score: number; color: string;
       />
     </Svg>
   );
-}
+});
 
 /** Anneau de l'en-tête : part des sourates apprises qui sont à jour. */
-function HeroRing({ done, total, label }: { done: number; total: number; label: string }) {
+const HeroRing = memo(function HeroRing({ done, total, label }: { done: number; total: number; label: string }) {
   const size = 74;
   const r = 33;
   const circ = 2 * Math.PI * r;
@@ -413,6 +413,68 @@ function OngletGuidee({
   );
 }
 
+const SourateRevisionCard = memo(function SourateRevisionCard({
+  s,
+  T,
+  tr,
+  onPress,
+}: {
+  s: SourateRow;
+  T: Theme;
+  tr: Tr;
+  onPress: (s: SourateRow) => void;
+}) {
+  const c = s.revision ? ETAT_COLORS[s.revision.etat] : NON_APPRISE_COLOR;
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.row, { backgroundColor: T.cardBg, borderColor: T.border },
+        !s.apprise && styles.rowNonApprise, pressed && { opacity: 0.85 },
+      ]}
+      onPress={() => onPress(s)}
+    >
+      {/* Numéro */}
+      <View style={[styles.numBox, { backgroundColor: T.isDark ? c.couleur + '2A' : c.bg }]}>
+        <Text style={[styles.numText, { color: c.couleur }]}>{s.numero}</Text>
+      </View>
+
+      {/* Infos */}
+      <View style={styles.cardBody}>
+        <View style={styles.cardTop}>
+          <Text style={[styles.rowTitle, { color: T.text, flexShrink: 1 }]} numberOfLines={1}>{s.nom}</Text>
+          <Text style={styles.cardArabe}>{s.nomArabe}</Text>
+        </View>
+        <View style={styles.cardMeta}>
+          <EtatBadge etat={s.revision?.etat ?? null} />
+          {s.revision && (
+            <Text style={[styles.cardRevision, { color: T.textSecondary }]}>
+              <Feather name="clock" size={11} color={T.textSecondary} /> {formatProchaineRevision(s.revision.prochaineRevision)}
+            </Text>
+          )}
+        </View>
+        <Text style={[styles.cardVersets, { color: T.textTertiary }]}>
+          {tr('revisions.versets', { n: s.nombreVersets })}
+          {s.revision && s.revision.segmentsTotal > 1
+            ? ` · ${tr('revisions.segmentsBadge', { due: s.revision.segmentsDue, total: s.revision.segmentsTotal })}`
+            : ''}
+        </Text>
+      </View>
+
+      {/* Score ring — seulement pour une sourate apprise (suivie en SRS) */}
+      <View style={styles.cardRight}>
+        {s.revision ? (
+          <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
+            <ScoreRing score={s.revision.score} color={c.couleur} trackColor={T.selectorBg} />
+            <Text style={[styles.scoreText, { color: c.couleur }]}>{s.revision.score}%</Text>
+          </View>
+        ) : (
+          <Feather name="headphones" size={22} color={T.textTertiary} />
+        )}
+      </View>
+    </Pressable>
+  );
+});
+
 export default function RevisionsScreen() {
   const router = useRouter();
   const T = useTheme();
@@ -425,6 +487,13 @@ export default function RevisionsScreen() {
   const [revisions, setRevisions] = useState<SourateRevisionView[] | null>(null);
   const [lettres, setLettres] = useState<LettreRevisionView[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
+
+  const handleOpenRevision = useCallback((s: SourateRow) => {
+    router.push({
+      pathname: '/(app)/revision/flashcard',
+      params: { numero: s.numero, apprise: s.apprise ? '1' : '0' },
+    });
+  }, [router]);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -633,61 +702,17 @@ export default function RevisionsScreen() {
                   <Text style={[styles.emptyTitle, { color: T.text }]}>{tr('revisions.noneFound')}</Text>
                   <Text style={[styles.emptySub, { color: T.textSecondary }]}>{tr('revisions.tryAnother')}</Text>
                 </View>
-              ) : resultats.map((s) => {
-                const c = s.revision ? ETAT_COLORS[s.revision.etat] : NON_APPRISE_COLOR;
-                return (
-                <Pressable
-                  key={s.numero}
-                  style={({ pressed }) => [
-                    styles.row, { backgroundColor: T.cardBg, borderColor: T.border },
-                    !s.apprise && styles.rowNonApprise, pressed && { opacity: 0.85 },
-                  ]}
-                  onPress={() => router.push({
-                    pathname: '/(app)/revision/flashcard',
-                    params: { numero: s.numero, apprise: s.apprise ? '1' : '0' },
-                  })}
-                >
-                  {/* Numéro */}
-                  <View style={[styles.numBox, { backgroundColor: T.isDark ? c.couleur + '2A' : c.bg }]}>
-                    <Text style={[styles.numText, { color: c.couleur }]}>{s.numero}</Text>
-                  </View>
-
-                  {/* Infos */}
-                  <View style={styles.cardBody}>
-                    <View style={styles.cardTop}>
-                      <Text style={[styles.rowTitle, { color: T.text, flexShrink: 1 }]} numberOfLines={1}>{s.nom}</Text>
-                      <Text style={styles.cardArabe}>{s.nomArabe}</Text>
-                    </View>
-                    <View style={styles.cardMeta}>
-                      <EtatBadge etat={s.revision?.etat ?? null} />
-                      {s.revision && (
-                        <Text style={[styles.cardRevision, { color: T.textSecondary }]}>
-                          <Feather name="clock" size={11} color={T.textSecondary} /> {formatProchaineRevision(s.revision.prochaineRevision)}
-                        </Text>
-                      )}
-                    </View>
-                    <Text style={[styles.cardVersets, { color: T.textTertiary }]}>
-                      {tr('revisions.versets', { n: s.nombreVersets })}
-                      {s.revision && s.revision.segmentsTotal > 1
-                        ? ` · ${tr('revisions.segmentsBadge', { due: s.revision.segmentsDue, total: s.revision.segmentsTotal })}`
-                        : ''}
-                    </Text>
-                  </View>
-
-                  {/* Score ring — seulement pour une sourate apprise (suivie en SRS) */}
-                  <View style={styles.cardRight}>
-                    {s.revision ? (
-                      <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
-                        <ScoreRing score={s.revision.score} color={c.couleur} trackColor={T.selectorBg} />
-                        <Text style={[styles.scoreText, { color: c.couleur }]}>{s.revision.score}%</Text>
-                      </View>
-                    ) : (
-                      <Feather name="headphones" size={22} color={T.textTertiary} />
-                    )}
-                  </View>
-                </Pressable>
-                );
-              })}
+              ) : (
+                resultats.map((s) => (
+                  <SourateRevisionCard
+                    key={s.numero}
+                    s={s}
+                    T={T}
+                    tr={tr}
+                    onPress={handleOpenRevision}
+                  />
+                ))
+              )}
             </View>
           )}
 
