@@ -213,11 +213,18 @@ function ensurePlayer(): AudioPlayer {
   const p = createAudioPlayer(null, { updateInterval: 500 });
 
   p.addListener('playbackStatusUpdate', (status) => {
+    const wasPlaying = snapshot.playing;
     setSnapshot({
       playing: status.playing,
       position: status.currentTime ?? 0,
       duration: status.duration ?? 0,
     });
+
+    // iOS : republier les contrôles écran verrouillé au démarrage de la lecture
+    // (transition vers playing) pour que Now Playing / Control Center apparaisse.
+    if (Platform.OS === 'ios' && status.playing && !wasPlaying && snapshot.track) {
+      publishToLockScreen(p, snapshot.track);
+    }
 
     // Fin de piste : c'est ICI qu'on remplace la file d'attente absente
     // d'expo-audio. RNTP enchaînait tout seul ; il faut le faire à la main.
