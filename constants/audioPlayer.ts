@@ -37,7 +37,7 @@
  * survivre au démontage des écrans (lecture en arrière-plan), il vit donc au
  * niveau module et non dans un composant.
  */
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type AudioPlayer } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { surahAudioUrl, DEFAULT_RECITER_ID, type Reciter } from './reciters';
@@ -199,6 +199,11 @@ async function ensureAudioMode(): Promise<void> {
     // s'arrête à l'extinction de l'écran, sans cause visible.
     console.warn('[audio] setAudioModeAsync a échoué :', e);
   }
+  try {
+    await setIsAudioActiveAsync(true);
+  } catch (e) {
+    console.warn('[audio] setIsAudioActiveAsync a échoué :', e);
+  }
 }
 
 /**
@@ -323,7 +328,10 @@ async function loadIndex(index: number, autoPlay: boolean): Promise<void> {
   // Contrôles de l'écran verrouillé et de la notification média.
   publishToLockScreen(p, track);
 
-  if (autoPlay) p.play();
+  if (autoPlay) {
+    void setIsAudioActiveAsync(true).catch(() => {});
+    p.play();
+  }
 }
 
 // ── API publique, alignée sur l'ancien wrapper ──────────────────────────────
@@ -365,10 +373,11 @@ export async function changeReciter(reciter: Reciter): Promise<void> {
 export const audioControls = {
   play: () => {
     const p = ensurePlayer();
+    void setIsAudioActiveAsync(true).catch(() => {});
     // Après une longue pause, un appel entrant ou une autre app média, le
     // système peut avoir retiré notre session : on la republie pour que la
     // carte ET la barre reviennent dès la reprise.
-    if (!lockScreenActive && snapshot.track) publishToLockScreen(p, snapshot.track);
+    if (snapshot.track) publishToLockScreen(p, snapshot.track);
     p.play();
   },
   pause: () => { player?.pause(); },
