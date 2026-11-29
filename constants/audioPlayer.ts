@@ -39,6 +39,7 @@
  */
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 import { surahAudioUrl, DEFAULT_RECITER_ID, type Reciter } from './reciters';
 import { localSudaisPath } from './audioDownload';
 
@@ -265,23 +266,19 @@ function lockScreenMetadata(track: ActiveTrack) {
 /**
  * Publie — ou rafraîchit — la carte média de l'écran verrouillé.
  *
- * Pourquoi ne pas rappeler `setActiveForLockScreen` à chaque sourate :
- *  - Android : l'appel libère puis reconstruit la MediaSession
- *    (`hideNotification()` + `MediaSession.Builder`), ce qui fait disparaître
- *    la carte le temps du changement de piste ;
- *  - iOS : `MediaController.updateNowPlayingInfo` repart alors d'un état vide.
+ * Android : on active une fois puis on met à jour les métadonnées seulement,
+ * car réactiver libère/reconstruit la MediaSession et fait clignoter la carte.
  *
- * On active donc UNE fois, puis on ne met à jour que les métadonnées. La
- * position et la durée, elles, ne sont pas envoyées par le JS : c'est le natif
- * qui les publie (AVPlayer / ExoPlayer via la MediaSession), d'où la barre de
- * progression qui avance sans intervention de l'app.
+ * iOS : on réactive à chaque publication. La session/Now Playing peut être
+ * désactivée par le système sans que le flag JS le sache ; la réactivation
+ * garantit que les contrôles (lecture/pause/précédent/suivant) sont visibles
+ * sur l'écran verrouillé et le Control Center.
  */
 function publishToLockScreen(p: AudioPlayer, track: ActiveTrack): void {
   const metadata = lockScreenMetadata(track);
   try {
-    if (lockScreenActive) {
-      // Aucun effet si ce lecteur n'est plus la session active (le natif
-      // ignore l'appel) : c'est sans risque et bien moins coûteux.
+    if (lockScreenActive && Platform.OS !== 'ios') {
+      // Android: mise à jour métadonnées seulement, session déjà active.
       p.updateLockScreenMetadata(metadata);
       return;
     }
