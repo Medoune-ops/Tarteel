@@ -215,7 +215,7 @@ async function ensureAudioMode(): Promise<void> {
 function ensurePlayer(): AudioPlayer {
   if (player) return player;
 
-  const p = createAudioPlayer(null, { updateInterval: 500 });
+  const p = createAudioPlayer(null, { updateInterval: 500, keepAudioSessionActive: true });
 
   p.addListener('playbackStatusUpdate', (status) => {
     const wasPlaying = snapshot.playing;
