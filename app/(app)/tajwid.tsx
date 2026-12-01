@@ -1,8 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import * as Clipboard from 'expo-clipboard';
-import { getAudioLogs, clearAudioLogs, subscribeAudioLogs, formatAudioLogs } from '../../lib/audio/audioDebug';
 import {
-  View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator, ScrollView, Alert, TextInput, Image, Modal,
+  View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator, ScrollView, Alert, TextInput, Image,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -42,8 +40,6 @@ import { useUserStore } from '../../store/userStore';
 import { useT } from '../../lib/i18n';
 
 const ALL_SOURATE_NUMBERS = Array.from({ length: 114 }, (_, i) => i + 1);
-// TEMP 1.0.5: diagnostic lock screen iOS sans Mac - à retirer après debug.
-const SHOW_AUDIO_DEBUG = true;
 
 // Minuscules + suppression des accents → recherche tolérante.
 function normalize(s: string): string {
@@ -76,20 +72,6 @@ export default function TajwidScreen() {
   const [isOffline, setIsOffline] = useState(false);
   const [query, setQuery] = useState('');
   const sudaisReady = useAudioDownloadStore((s) => s.sudaisReady);
-  const [debugOpen, setDebugOpen] = useState(false);
-  const [audioLogs, setAudioLogs] = useState(getAudioLogs());
-
-  useEffect(() => subscribeAudioLogs(() => setAudioLogs(getAudioLogs())), []);
-
-  const copyAudioLogs = useCallback(async () => {
-    const text = formatAudioLogs();
-    if (!text) {
-      Alert.alert('Logs audio', 'Aucun log pour le moment.');
-      return;
-    }
-    await Clipboard.setStringAsync(text);
-    Alert.alert('Logs audio', 'Logs copiés dans le presse-papiers.');
-  }, []);
 
   const load = useCallback(async () => {
     setError(false);
@@ -249,16 +231,9 @@ export default function TajwidScreen() {
           <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
             <Feather name="chevron-left" size={24} color="#3B2A99" />
           </Pressable>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {SHOW_AUDIO_DEBUG && (
-              <Pressable onPress={() => setDebugOpen(true)} hitSlop={10} style={styles.debugBtn}>
-                <Feather name="tool" size={16} color="#fff" />
-              </Pressable>
-            )}
-            <View style={styles.bgPill}>
-              <MoonGlyph size={14} color="#fff" />
-              <Text style={styles.bgPillText}>{tr('tajwid.background')}</Text>
-            </View>
+          <View style={styles.bgPill}>
+            <MoonGlyph size={14} color="#fff" />
+            <Text style={styles.bgPillText}>{tr('tajwid.background')}</Text>
           </View>
         </View>
         <Text style={styles.heroTitle}>{tr('tajwid.headerTitle')}</Text>
@@ -429,31 +404,6 @@ export default function TajwidScreen() {
         </Pressable>
       ) : null}
 
-      {SHOW_AUDIO_DEBUG && <Modal visible={debugOpen} animationType="slide" transparent onRequestClose={() => setDebugOpen(false)}>
-        <View style={styles.debugBackdrop}>
-          <View style={[styles.debugSheet, { backgroundColor: P.card }]}>
-            <View style={styles.debugHeader}>
-              <Text style={[styles.debugTitle, { color: P.ink }]}>Logs audio</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable style={[styles.debugAction, { backgroundColor: P.accentSoft }]} onPress={copyAudioLogs}>
-                  <Text style={[styles.debugActionText, { color: P.accent }]}>Copier</Text>
-                </Pressable>
-                <Pressable style={[styles.debugAction, { backgroundColor: P.accentSoft }]} onPress={() => { clearAudioLogs(); setAudioLogs([]); }}>
-                  <Text style={[styles.debugActionText, { color: P.accent }]}>Vider</Text>
-                </Pressable>
-                <Pressable style={[styles.debugAction, { backgroundColor: P.accent }]} onPress={() => setDebugOpen(false)}>
-                  <Text style={[styles.debugActionText, { color: '#fff' }]}>Fermer</Text>
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView style={styles.debugScroll} contentContainerStyle={{ paddingBottom: 24 }}>
-              <Text selectable style={[styles.debugText, { color: P.ink }]}>
-                {audioLogs.length ? formatAudioLogs() : 'Aucun log. Lance une lecture puis verrouille l’écran, puis reviens ici.'}
-              </Text>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>}
     </View>
   );
 }
@@ -626,17 +576,4 @@ const styles = StyleSheet.create({
   miniArtist: { fontFamily: 'Nunito_600SemiBold', fontSize: 12 },
   miniCtl: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   miniPlay: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-
-  debugBtn: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  debugBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  debugSheet: { maxHeight: '80%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16 },
-  debugHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 },
-  debugTitle: { fontFamily: 'Nunito_800ExtraBold', fontSize: 16 },
-  debugAction: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10 },
-  debugActionText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 12 },
-  debugScroll: { flexGrow: 0 },
-  debugText: { fontFamily: 'monospace', fontSize: 11, lineHeight: 16 },
 });
