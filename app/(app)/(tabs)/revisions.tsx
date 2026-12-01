@@ -128,7 +128,7 @@ const HeroRing = memo(function HeroRing({ done, total, label }: { done: number; 
       <Text style={styles.ringLbl}>{label}</Text>
     </View>
   );
-}
+});
 
 function EtatBadge({ etat }: { etat: string | null }) {
   const tr = useT();
