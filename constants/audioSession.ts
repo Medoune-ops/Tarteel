@@ -29,16 +29,21 @@ let playbackModeApplied = false;
 
 /** Applique le mode lecture complet. Idempotent sauf force=true. */
 export async function applyPlaybackAudioMode(force = false): Promise<void> {
-  if (playbackModeApplied && !force) return;
+  if (playbackModeApplied && !force) {
+    console.log('[audio] applyPlaybackAudioMode: skip (déjà appliqué)');
+    return;
+  }
   try {
     await setAudioModeAsync(PLAYBACK_AUDIO_MODE);
     playbackModeApplied = true;
+    console.log('[audio] applyPlaybackAudioMode: OK', PLAYBACK_AUDIO_MODE);
   } catch (e) {
     playbackModeApplied = false;
     console.warn('[audio] setAudioModeAsync (playback) a échoué :', e);
   }
   try {
     await setIsAudioActiveAsync(true);
+    console.log('[audio] setIsAudioActiveAsync(true): OK');
   } catch (e) {
     console.warn('[audio] setIsAudioActiveAsync(true) a échoué :', e);
   }

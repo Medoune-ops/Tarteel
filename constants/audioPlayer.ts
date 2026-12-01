@@ -209,6 +209,7 @@ function ensurePlayer(): AudioPlayer {
     // iOS : republier les contrôles écran verrouillé au démarrage de la lecture
     // (transition vers playing) pour que Now Playing / Control Center apparaisse.
     if (Platform.OS === 'ios' && status.playing && !wasPlaying && snapshot.track) {
+      console.log('[audio] playbackStatus: transition -> playing, republication lock screen');
       publishToLockScreen(p, snapshot.track);
     }
 
@@ -271,15 +272,15 @@ function publishToLockScreen(p: AudioPlayer, track: ActiveTrack): void {
   const metadata = lockScreenMetadata(track);
   try {
     if (lockScreenActive && Platform.OS !== 'ios') {
-      // Android: mise à jour métadonnées seulement, session déjà active.
+      console.log('[audio] lock screen: updateLockScreenMetadata', metadata);
       p.updateLockScreenMetadata(metadata);
       return;
     }
+    console.log('[audio] lock screen: setActiveForLockScreen', { platform: Platform.OS, metadata, options: LOCK_SCREEN_OPTIONS });
     p.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
     lockScreenActive = true;
+    console.log('[audio] lock screen: setActiveForLockScreen OK');
   } catch (e) {
-    // Binaire natif sans la méthode (build trop ancien / Expo Go) : on le dit
-    // au lieu de laisser l'écran verrouillé vide sans explication.
     lockScreenActive = false;
     console.warn('[audio] contrôles écran verrouillé indisponibles :', e);
   }
@@ -310,7 +311,8 @@ async function loadIndex(index: number, autoPlay: boolean): Promise<void> {
   publishToLockScreen(p, track);
 
   if (autoPlay) {
-    void setIsAudioActiveAsync(true).catch(() => {});
+    console.log('[audio] loadIndex: autoPlay', { index, title: track.title });
+    void setIsAudioActiveAsync(true).catch((e) => console.warn('[audio] setIsAudioActiveAsync(loadIndex) a échoué :', e));
     p.play();
   }
 }
@@ -354,10 +356,8 @@ export async function changeReciter(reciter: Reciter): Promise<void> {
 export const audioControls = {
   play: () => {
     const p = ensurePlayer();
-    void setIsAudioActiveAsync(true).catch(() => {});
-    // Après une longue pause, un appel entrant ou une autre app média, le
-    // système peut avoir retiré notre session : on la republie pour que la
-    // carte ET la barre reviennent dès la reprise.
+    console.log('[audio] controls.play', { hasTrack: !!snapshot.track, platform: Platform.OS });
+    void setIsAudioActiveAsync(true).catch((e) => console.warn('[audio] setIsAudioActiveAsync(play) a échoué :', e));
     if (snapshot.track) publishToLockScreen(p, snapshot.track);
     p.play();
   },
