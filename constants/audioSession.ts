@@ -13,7 +13,7 @@ import { audioLog, audioWarn } from '../lib/audio/audioDebug';
 export const PLAYBACK_AUDIO_MODE = {
   playsInSilentMode: true,
   shouldPlayInBackground: true,
-  interruptionMode: 'duckOthers' as const,
+  interruptionMode: 'doNotMix' as const,
   allowsRecording: false,
   shouldRouteThroughEarpiece: false,
 };
