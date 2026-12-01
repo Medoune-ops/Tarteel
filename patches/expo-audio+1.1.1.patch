@@ -1,0 +1,195 @@
+diff --git a/node_modules/expo-audio/ios/AudioPlayer.swift b/node_modules/expo-audio/ios/AudioPlayer.swift
+index 1dbce09..5929e01 100644
+--- a/node_modules/expo-audio/ios/AudioPlayer.swift
++++ b/node_modules/expo-audio/ios/AudioPlayer.swift
+@@ -34,11 +34,13 @@ public class AudioPlayer: SharedRef<AVPlayer> {
+   var onPlaybackComplete: (() -> Void)?
+ 
+   var duration: Double {
+-    ref.currentItem?.duration.seconds ?? 0.0
++    let seconds = ref.currentItem?.duration.seconds ?? 0.0
++    return seconds.isFinite && seconds > 0 ? seconds : 0.0
+   }
+ 
+   var currentTime: Double {
+-    ref.currentItem?.currentTime().seconds ?? 0.0
++    let seconds = ref.currentItem?.currentTime().seconds ?? 0.0
++    return seconds.isFinite && seconds >= 0 ? seconds : 0.0
+   }
+ 
+   init(_ ref: AVPlayer, interval: Double) {
+diff --git a/node_modules/expo-audio/ios/MediaController.swift b/node_modules/expo-audio/ios/MediaController.swift
+index 2dd3fb2..8149c49 100644
+--- a/node_modules/expo-audio/ios/MediaController.swift
++++ b/node_modules/expo-audio/ios/MediaController.swift
+@@ -11,6 +11,8 @@ class MediaController {
+ 
+   private var currentArtworkUrl: URL?
+   private var cachedArtwork: MPMediaItemArtwork?
++  private var remoteCommandTargets: [Any] = []
++  private var remoteCommandsEnabled = false
+ 
+   func setActivePlayer(_ player: AudioPlayer?, options: LockScreenOptions? = nil) {
+     if let previous = activePlayer, previous.id != player?.id {
+@@ -22,6 +24,7 @@ class MediaController {
+ 
+     DispatchQueue.main.async {
+       if let player {
++        UIApplication.shared.beginReceivingRemoteControlEvents()
+         self.enableRemoteCommands(options: options)
+         self.updateNowPlayingInfo(for: player)
+       } else {
+@@ -37,9 +40,21 @@ class MediaController {
+     }
+     var nowPlayingInfo = nowPlayingInfoCenter.nowPlayingInfo ?? [String: Any]()
+ 
+-    nowPlayingInfo[MPMediaItemPropertyPlaybackDuration] = player.duration
+-    nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.currentTime
+-    nowPlayingInfo[MPNowPlayingInfoPropertyPlaybackRate] = player.isPlaying ? player.ref.rate : 1.0
++    let duration = player.duration
++    if duration.isFinite && duration > 0 {
++      nowPlayingInfo[MPMediaItemPropertyPlaybackDuration] = duration
++    } else {
++      nowPlayingInfo.removeValue(forKey: MPMediaItemPropertyPlaybackDuration)
++    }
++
++    let elapsed = player.currentTime
++    if elapsed.isFinite && elapsed >= 0 {
++      nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
++    } else {
++      nowPlayingInfo.removeValue(forKey: MPMediaItemPropertyElapsedPlaybackTime)
++    }
++
++    nowPlayingInfo[MPNowPlayingInfoPropertyPlaybackRate] = player.isPlaying ? Double(player.ref.rate) : 0.0
+     nowPlayingInfo[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
+ 
+     if let userMetadata = player.metadata {
+@@ -106,7 +121,10 @@ class MediaController {
+ 
+   func clearNowPlayingInfo() {
+     nowPlayingInfoCenter.nowPlayingInfo = nil
++    activePlayer?.isActiveForLockScreen = false
+     activePlayer = nil
++    currentArtworkUrl = nil
++    cachedArtwork = nil
+   }
+ 
+   private func loadArtworkFromURL(url: URL, completion: @escaping (MPMediaItemArtwork?) -> Void) {
+@@ -130,25 +148,27 @@ class MediaController {
+   }
+ 
+   private func enableRemoteCommands(options: LockScreenOptions?) {
+-    remoteCommandCenter.playCommand.addTarget { [weak self] _ in
++    removeRemoteCommandTargets()
++
++    remoteCommandTargets.append(remoteCommandCenter.playCommand.addTarget { [weak self] _ in
+       guard let player = self?.activePlayer else {
+         return .commandFailed
+       }
+ 
+       player.play(at: Float(player.currentRate > 0 ? player.currentRate : 1.0))
+       return .success
+-    }
++    })
+ 
+-    remoteCommandCenter.pauseCommand.addTarget { [weak self] _ in
++    remoteCommandTargets.append(remoteCommandCenter.pauseCommand.addTarget { [weak self] _ in
+       guard let player = self?.activePlayer else {
+         return .commandFailed
+       }
+ 
+       player.ref.pause()
+       return .success
+-    }
++    })
+ 
+-    remoteCommandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
++    remoteCommandTargets.append(remoteCommandCenter.togglePlayPauseCommand.addTarget { [weak self] _ in
+       guard let player = self?.activePlayer else {
+         return .commandFailed
+       }
+@@ -159,9 +179,9 @@ class MediaController {
+         player.play(at: Float(player.currentRate > 0 ? player.currentRate : 1.0))
+       }
+       return .success
+-    }
++    })
+ 
+-    remoteCommandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
++    remoteCommandTargets.append(remoteCommandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
+       guard let player = self?.activePlayer,
+       let event = event as? MPChangePlaybackPositionCommandEvent else {
+         return .commandFailed
+@@ -171,10 +191,10 @@ class MediaController {
+       player.ref.seek(to: seekTime)
+ 
+       return .success
+-    }
++    })
+ 
+     remoteCommandCenter.skipForwardCommand.preferredIntervals = [10.0]
+-    remoteCommandCenter.skipForwardCommand.addTarget { [weak self] event in
++    remoteCommandTargets.append(remoteCommandCenter.skipForwardCommand.addTarget { [weak self] event in
+       guard let player = self?.activePlayer,
+       let event = event as? MPSkipIntervalCommandEvent else {
+         return .commandFailed
+@@ -185,10 +205,10 @@ class MediaController {
+       player.ref.seek(to: seekTime, toleranceBefore: .zero, toleranceAfter: .zero)
+ 
+       return .success
+-    }
++    })
+ 
+     remoteCommandCenter.skipBackwardCommand.preferredIntervals = [10.0]
+-    remoteCommandCenter.skipBackwardCommand.addTarget { [weak self] event in
++    remoteCommandTargets.append(remoteCommandCenter.skipBackwardCommand.addTarget { [weak self] event in
+       guard let player = self?.activePlayer,
+       let event = event as? MPSkipIntervalCommandEvent else {
+         return .commandFailed
+@@ -199,7 +219,7 @@ class MediaController {
+       player.ref.seek(to: seekTime, toleranceBefore: .zero, toleranceAfter: .zero)
+ 
+       return .success
+-    }
++    })
+ 
+     remoteCommandCenter.playCommand.isEnabled = true
+     remoteCommandCenter.pauseCommand.isEnabled = true
+@@ -207,6 +227,7 @@ class MediaController {
+     remoteCommandCenter.changePlaybackPositionCommand.isEnabled = true
+     remoteCommandCenter.skipForwardCommand.isEnabled = options?.showSeekForward ?? false
+     remoteCommandCenter.skipBackwardCommand.isEnabled = options?.showSeekBackward ?? false
++    remoteCommandsEnabled = true
+   }
+ 
+   private func disableRemoteCommands() {
+@@ -217,12 +238,22 @@ class MediaController {
+     remoteCommandCenter.skipForwardCommand.isEnabled = false
+     remoteCommandCenter.skipBackwardCommand.isEnabled = false
+ 
+-    // Remove event targets
+-    remoteCommandCenter.playCommand.removeTarget(self);
+-    remoteCommandCenter.pauseCommand.removeTarget(self);
+-    remoteCommandCenter.togglePlayPauseCommand.removeTarget(self);
+-    remoteCommandCenter.changePlaybackPositionCommand.removeTarget(self);
+-    remoteCommandCenter.skipForwardCommand.removeTarget(self);
+-    remoteCommandCenter.skipBackwardCommand.removeTarget(self);
++    removeRemoteCommandTargets()
++    if remoteCommandsEnabled {
++      UIApplication.shared.endReceivingRemoteControlEvents()
++      remoteCommandsEnabled = false
++    }
++  }
++
++  private func removeRemoteCommandTargets() {
++    for target in remoteCommandTargets {
++      remoteCommandCenter.playCommand.removeTarget(target)
++      remoteCommandCenter.pauseCommand.removeTarget(target)
++      remoteCommandCenter.togglePlayPauseCommand.removeTarget(target)
++      remoteCommandCenter.changePlaybackPositionCommand.removeTarget(target)
++      remoteCommandCenter.skipForwardCommand.removeTarget(target)
++      remoteCommandCenter.skipBackwardCommand.removeTarget(target)
++    }
++    remoteCommandTargets.removeAll()
+   }
+ }

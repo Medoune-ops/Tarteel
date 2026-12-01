@@ -10,7 +10,8 @@
  *    le désactiver dès qu'on a fini (sinon les récitations audio de l'app
  *    deviennent quasi inaudibles).
  */
-import { AudioModule, setAudioModeAsync } from 'expo-audio';
+import { AudioModule } from 'expo-audio';
+import { applyRecordingAudioMode, restorePlaybackAudioMode } from '../../constants/audioSession';
 
 /** Demande (si besoin) la permission micro. true si accordée. */
 export async function ensureMicPermission(): Promise<boolean> {
@@ -27,24 +28,10 @@ export async function ensureMicPermission(): Promise<boolean> {
 
 /** À appeler AVANT recorder.record() — active la session d'enregistrement. */
 export async function enterRecordingMode(): Promise<void> {
-  try {
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-  } catch (e) {
-    // best-effort : sur web/simulateur le mode peut être indisponible.
-    // Sur un vrai appareil, un échec ici veut dire que l'enregistrement va
-    // suivre sans le bon mode — d'où la trace, pour ne pas le découvrir
-    // seulement via « ça n'enregistre rien ».
-    console.warn('[audio] enterRecordingMode a échoué :', e);
-  }
+  await applyRecordingAudioMode();
 }
 
-/** À appeler APRÈS l'enregistrement — rétablit le mode lecture normal. */
+/** À appeler APRÈS l'enregistrement — rétablit le mode lecture normal complet. */
 export async function exitRecordingMode(): Promise<void> {
-  try {
-    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-  } catch (e) {
-    // best-effort — mais un échec ici laisse le volume de lecture bas
-    // (voir le commentaire en tête de fichier), d'où la trace.
-    console.warn('[audio] exitRecordingMode a échoué :', e);
-  }
+  await restorePlaybackAudioMode();
 }

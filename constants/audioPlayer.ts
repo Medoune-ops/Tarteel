@@ -37,11 +37,12 @@
  * survivre au démontage des écrans (lecture en arrière-plan), il vit donc au
  * niveau module et non dans un composant.
  */
-import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, setIsAudioActiveAsync, type AudioPlayer } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { surahAudioUrl, DEFAULT_RECITER_ID, type Reciter } from './reciters';
 import { localSudaisPath } from './audioDownload';
+import { applyPlaybackAudioMode, invalidatePlaybackAudioMode } from './audioSession';
 
 /**
  * Sourate de la file de lecture. `nombreVersets` et `revelation` sont
@@ -90,7 +91,6 @@ let currentIndex = 0;
 let currentReciter: Reciter | null = null;
 let repeatMode: number = RepeatMode.Queue;
 let playbackRate = 1;
-let isAudioModeSet = false;
 /** true quand CE lecteur est déjà la session média active (écran verrouillé). */
 let lockScreenActive = false;
 
@@ -180,30 +180,11 @@ function trackOf(sourate: SourateLite, reciter: Reciter): ActiveTrack {
 // ── Cycle de vie du lecteur ─────────────────────────────────────────────────
 
 /**
- * Configure le mode audio : lecture en arrière-plan et en mode silencieux.
- *
- * `shouldPlayInBackground` est ce qui permet au Coran de continuer écran
- * éteint — sans lui, Android coupe le son dès que l'app passe en fond.
+ * Configure le mode audio lecture (complet) via la source unique audioSession.
+ * Force la réapplication pour récupérer après un enregistrement/mode clobber.
  */
-async function ensureAudioMode(): Promise<void> {
-  if (isAudioModeSet) return;
-  try {
-    await setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'duckOthers',
-    });
-    isAudioModeSet = true;
-  } catch (e) {
-    // Sans trace, un mode audio non appliqué se traduirait par une lecture qui
-    // s'arrête à l'extinction de l'écran, sans cause visible.
-    console.warn('[audio] setAudioModeAsync a échoué :', e);
-  }
-  try {
-    await setIsAudioActiveAsync(true);
-  } catch (e) {
-    console.warn('[audio] setIsAudioActiveAsync a échoué :', e);
-  }
+async function ensureAudioMode(force = false): Promise<void> {
+  await applyPlaybackAudioMode(force);
 }
 
 /**
@@ -346,7 +327,7 @@ export async function playSurates(
   reciter: Reciter,
   startIndex: number,
 ): Promise<void> {
-  await ensureAudioMode();
+  await ensureAudioMode(true);
   queue = sourates;
   currentReciter = reciter;
   ensurePlayer();
@@ -418,6 +399,7 @@ export const audioControls = {
     queue = [];
     currentIndex = 0;
     currentReciter = null;
+    invalidatePlaybackAudioMode();
     try {
       player?.pause();
       player?.clearLockScreenControls();

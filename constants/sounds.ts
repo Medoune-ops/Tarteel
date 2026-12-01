@@ -1,5 +1,6 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { applyPlaybackAudioMode } from './audioSession';
 
 const debug = (...args: unknown[]) => { if (__DEV__) console.log(...args); };
 
@@ -43,11 +44,10 @@ export function setSoundMuted(value: boolean) {
 export async function preloadSounds() {
   if (preloaded) return;
   preloaded = true;
-  try {
-    await setAudioModeAsync({ playsInSilentMode: true });
-  } catch (e) {
-    debug('[sounds] setAudioModeAsync failed', e);
-  }
+  // Mode complet (inclut shouldPlayInBackground/interruptionMode) pour ne pas
+  // écraser la config du lecteur Coran. Un mode partiel remet les defaults
+  // natifs iOS (shouldPlayInBackground=false) et peut casser le lock screen.
+  await applyPlaybackAudioMode();
   // Crée un player par son et le met en cache.
   for (const name of Object.keys(SOUND_SOURCES) as SoundName[]) {
     try {

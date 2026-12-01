@@ -59,6 +59,7 @@ jest.mock('expo-audio', () => {
       playing: false, currentTime: 0, duration: 0, didJustFinish: false, isLoaded: true,
     })),
     setAudioModeAsync: jest.fn(() => Promise.resolve()),
+    setIsAudioActiveAsync: jest.fn(() => Promise.resolve()),
     // Enregistrement micro : présent pour les écrans de leçon/révision qui
     // importent expo-audio sans définir leur propre mock.
     useAudioRecorder: jest.fn(() => ({ record: jest.fn(), stop: jest.fn(), uri: null })),

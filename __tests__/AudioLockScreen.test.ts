@@ -1,18 +1,10 @@
 /**
  * Contrat de la carte média de l'écran verrouillé (constants/audioPlayer.ts).
  *
- * Pourquoi ces tests
- * ------------------
- * La barre de progression de l'écran verrouillé n'est PAS dessinée par l'app :
- * iOS (MPNowPlayingInfoCenter) et Android (MediaSession) la fabriquent à partir
- * de la position/durée publiées par le lecteur natif. Tout ce que le JS doit
- * faire, c'est :
- *   1. activer la session média une seule fois (`setActiveForLockScreen`) ;
- *   2. la rafraîchir au changement de sourate (`updateLockScreenMetadata`).
- *
- * Le piège corrigé ici : rappeler `setActiveForLockScreen` à chaque sourate
- * détruit puis reconstruit la session (Android) et repart d'un Now Playing vide
- * (iOS) — la carte clignote, voire disparaît si la reconstruction échoue.
+ * iOS: la session lock screen est réactivée à chaque publication (resync
+ *      Now Playing / Control Center si le système la perd).
+ * Android: activation une fois, puis updateLockScreenMetadata pour éviter
+ *      le clignotement MediaSession.
  */
 
 // audioDownload tire toute la couche API (donc expo-router) : hors sujet ici.
@@ -26,25 +18,29 @@ const SOURATES = [
 ];
 const RECITER = { id: 'basit', nom: 'Abdul Basit', baseUrl: 'https://example.test/basit/' };
 
-/**
- * Recharge le lecteur à neuf : son état (file, index, session active) vit au
- * niveau module, il ne doit donc pas fuiter d'un test à l'autre.
- */
-function setup() {
+function setPlatform(os: 'ios' | 'android') {
+  const { Platform } = require('react-native');
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+}
+
+function setup(os: 'ios' | 'android' = 'ios') {
   jest.resetModules();
+  setPlatform(os);
   const expoAudio = require('expo-audio') as {
     createAudioPlayer: jest.Mock;
+    setIsAudioActiveAsync: jest.Mock;
   };
   const audio = require('../constants/audioPlayer') as typeof import('../constants/audioPlayer');
   return {
     audio,
+    expoAudio,
     player: () => expoAudio.createAudioPlayer.mock.results[0]!.value,
   };
 }
 
 describe('écran verrouillé — publication de la session média', () => {
-  it('active la session UNE seule fois, puis ne met à jour que les métadonnées', async () => {
-    const { audio, player } = setup();
+  it('Android: active la session UNE fois, puis ne met à jour que les métadonnées', async () => {
+    const { audio, player } = setup('android');
 
     await audio.playSurates(SOURATES, RECITER, 0);
     const p = player();
@@ -56,7 +52,6 @@ describe('écran verrouillé — publication de la session média', () => {
       { showSeekForward: true, showSeekBackward: true },
     );
 
-    // Sourate suivante : surtout NE PAS reconstruire la session.
     audio.audioControls.skipToNext();
 
     expect(p.setActiveForLockScreen).toHaveBeenCalledTimes(1);
@@ -67,8 +62,24 @@ describe('écran verrouillé — publication de la session média', () => {
     });
   });
 
+  it('iOS: réactive la session à chaque publication de piste', async () => {
+    const { audio, player } = setup('ios');
+
+    await audio.playSurates(SOURATES, RECITER, 0);
+    const p = player();
+    expect(p.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+
+    audio.audioControls.skipToNext();
+    expect(p.setActiveForLockScreen).toHaveBeenCalledTimes(2);
+    expect(p.setActiveForLockScreen).toHaveBeenLastCalledWith(
+      true,
+      { title: '2. Al-Baqara', artist: 'Abdul Basit', albumTitle: 'Coran' },
+      { showSeekForward: true, showSeekBackward: true },
+    );
+  });
+
   it('réactive la session après un arrêt complet', async () => {
-    const { audio, player } = setup();
+    const { audio, player } = setup('android');
 
     await audio.playSurates(SOURATES, RECITER, 0);
     const p = player();
@@ -76,9 +87,18 @@ describe('écran verrouillé — publication de la session média', () => {
     audio.audioControls.stop();
     expect(p.clearLockScreenControls).toHaveBeenCalledTimes(1);
 
-    // Après stop(), la session a été détruite : la lecture suivante doit la
-    // recréer, sinon l'écran verrouillé resterait vide pour de bon.
     await audio.playSurates(SOURATES, RECITER, 1);
     expect(p.setActiveForLockScreen).toHaveBeenCalledTimes(2);
+  });
+
+  it('active la session audio et configure keepAudioSessionActive', async () => {
+    const { audio, expoAudio } = setup('ios');
+    await audio.playSurates(SOURATES, RECITER, 0);
+
+    expect(expoAudio.createAudioPlayer).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ updateInterval: 500, keepAudioSessionActive: true }),
+    );
+    expect(expoAudio.setIsAudioActiveAsync).toHaveBeenCalledWith(true);
   });
 });
