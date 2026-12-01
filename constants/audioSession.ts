@@ -8,6 +8,7 @@
  * Un appel partiel écrase donc silencieusement le mode lecture/corant.
  */
 import { setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
+import { audioLog, audioWarn } from '../lib/audio/audioDebug';
 
 export const PLAYBACK_AUDIO_MODE = {
   playsInSilentMode: true,
@@ -30,22 +31,22 @@ let playbackModeApplied = false;
 /** Applique le mode lecture complet. Idempotent sauf force=true. */
 export async function applyPlaybackAudioMode(force = false): Promise<void> {
   if (playbackModeApplied && !force) {
-    console.log('[audio] applyPlaybackAudioMode: skip (déjà appliqué)');
+    audioLog('[audio] applyPlaybackAudioMode: skip (déjà appliqué)');
     return;
   }
   try {
     await setAudioModeAsync(PLAYBACK_AUDIO_MODE);
     playbackModeApplied = true;
-    console.log('[audio] applyPlaybackAudioMode: OK', PLAYBACK_AUDIO_MODE);
+    audioLog('[audio] applyPlaybackAudioMode: OK', PLAYBACK_AUDIO_MODE);
   } catch (e) {
     playbackModeApplied = false;
-    console.warn('[audio] setAudioModeAsync (playback) a échoué :', e);
+    audioWarn('[audio] setAudioModeAsync (playback) a échoué :', e);
   }
   try {
     await setIsAudioActiveAsync(true);
-    console.log('[audio] setIsAudioActiveAsync(true): OK');
+    audioLog('[audio] setIsAudioActiveAsync(true): OK');
   } catch (e) {
-    console.warn('[audio] setIsAudioActiveAsync(true) a échoué :', e);
+    audioWarn('[audio] setIsAudioActiveAsync(true) a échoué :', e);
   }
 }
 

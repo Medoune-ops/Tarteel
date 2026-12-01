@@ -43,6 +43,7 @@ import { Platform } from 'react-native';
 import { surahAudioUrl, DEFAULT_RECITER_ID, type Reciter } from './reciters';
 import { localSudaisPath } from './audioDownload';
 import { applyPlaybackAudioMode, invalidatePlaybackAudioMode } from './audioSession';
+import { audioLog, audioWarn } from '../lib/audio/audioDebug';
 
 /**
  * Sourate de la file de lecture. `nombreVersets` et `revelation` sont
@@ -209,7 +210,7 @@ function ensurePlayer(): AudioPlayer {
     // iOS : republier les contrôles écran verrouillé au démarrage de la lecture
     // (transition vers playing) pour que Now Playing / Control Center apparaisse.
     if (Platform.OS === 'ios' && status.playing && !wasPlaying && snapshot.track) {
-      console.log('[audio] playbackStatus: transition -> playing, republication lock screen');
+      audioLog('[audio] playbackStatus: transition -> playing, republication lock screen');
       publishToLockScreen(p, snapshot.track);
     }
 
@@ -272,17 +273,17 @@ function publishToLockScreen(p: AudioPlayer, track: ActiveTrack): void {
   const metadata = lockScreenMetadata(track);
   try {
     if (lockScreenActive && Platform.OS !== 'ios') {
-      console.log('[audio] lock screen: updateLockScreenMetadata', metadata);
+      audioLog('[audio] lock screen: updateLockScreenMetadata', metadata);
       p.updateLockScreenMetadata(metadata);
       return;
     }
-    console.log('[audio] lock screen: setActiveForLockScreen', { platform: Platform.OS, metadata, options: LOCK_SCREEN_OPTIONS });
+    audioLog('[audio] lock screen: setActiveForLockScreen', { platform: Platform.OS, metadata, options: LOCK_SCREEN_OPTIONS });
     p.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
     lockScreenActive = true;
-    console.log('[audio] lock screen: setActiveForLockScreen OK');
+    audioLog('[audio] lock screen: setActiveForLockScreen OK');
   } catch (e) {
     lockScreenActive = false;
-    console.warn('[audio] contrôles écran verrouillé indisponibles :', e);
+    audioWarn('[audio] contrôles écran verrouillé indisponibles :', e);
   }
 }
 
@@ -311,8 +312,8 @@ async function loadIndex(index: number, autoPlay: boolean): Promise<void> {
   publishToLockScreen(p, track);
 
   if (autoPlay) {
-    console.log('[audio] loadIndex: autoPlay', { index, title: track.title });
-    void setIsAudioActiveAsync(true).catch((e) => console.warn('[audio] setIsAudioActiveAsync(loadIndex) a échoué :', e));
+    audioLog('[audio] loadIndex: autoPlay', { index, title: track.title });
+    void setIsAudioActiveAsync(true).catch((e) => audioWarn('[audio] setIsAudioActiveAsync(loadIndex) a échoué :', e));
     p.play();
   }
 }
@@ -348,7 +349,7 @@ export async function changeReciter(reciter: Reciter): Promise<void> {
     try {
       await player?.seekTo(position);
     } catch (e) {
-      console.warn('[audio] reprise de position impossible après changement de récitateur :', e);
+      audioWarn('[audio] reprise de position impossible après changement de récitateur :', e);
     }
   }
 }
@@ -356,8 +357,8 @@ export async function changeReciter(reciter: Reciter): Promise<void> {
 export const audioControls = {
   play: () => {
     const p = ensurePlayer();
-    console.log('[audio] controls.play', { hasTrack: !!snapshot.track, platform: Platform.OS });
-    void setIsAudioActiveAsync(true).catch((e) => console.warn('[audio] setIsAudioActiveAsync(play) a échoué :', e));
+    audioLog('[audio] controls.play', { hasTrack: !!snapshot.track, platform: Platform.OS });
+    void setIsAudioActiveAsync(true).catch((e) => audioWarn('[audio] setIsAudioActiveAsync(play) a échoué :', e));
     if (snapshot.track) publishToLockScreen(p, snapshot.track);
     p.play();
   },
