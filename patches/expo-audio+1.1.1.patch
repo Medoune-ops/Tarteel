@@ -19,7 +19,7 @@ index 1dbce09..5929e01 100644
  
    init(_ ref: AVPlayer, interval: Double) {
 diff --git a/node_modules/expo-audio/ios/MediaController.swift b/node_modules/expo-audio/ios/MediaController.swift
-index 2dd3fb2..8149c49 100644
+index 2dd3fb2..8548329 100644
 --- a/node_modules/expo-audio/ios/MediaController.swift
 +++ b/node_modules/expo-audio/ios/MediaController.swift
 @@ -11,6 +11,8 @@ class MediaController {
@@ -57,7 +57,7 @@ index 2dd3fb2..8149c49 100644
 +    if elapsed.isFinite && elapsed >= 0 {
 +      nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
 +    } else {
-+      nowPlayingInfo.removeValue(forKey: MPMediaItemPropertyElapsedPlaybackTime)
++      nowPlayingInfo.removeValue(forKey: MPNowPlayingInfoPropertyElapsedPlaybackTime)
 +    }
 +
 +    nowPlayingInfo[MPNowPlayingInfoPropertyPlaybackRate] = player.isPlaying ? Double(player.ref.rate) : 0.0
