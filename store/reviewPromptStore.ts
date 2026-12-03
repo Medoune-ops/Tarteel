@@ -3,11 +3,11 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** Nombre de leçons terminées avant de pouvoir proposer la notation. */
-export const MIN_LESSONS_BEFORE_PROMPT = 5;
+export const MIN_LESSONS_BEFORE_PROMPT = 2;
 /** Délai minimum depuis la première ouverture de l'app (48 h). */
 export const MIN_AGE_BEFORE_PROMPT_MS = 48 * 60 * 60 * 1000;
-/** Délai avant de re-proposer à quelqu'un qui a répondu « pas trop » (120 j). */
-export const RETRY_AFTER_DECLINE_MS = 120 * 24 * 60 * 60 * 1000;
+/** Délai avant de re-proposer à quelqu'un qui a répondu « pas trop » (30 j). */
+export const RETRY_AFTER_DECLINE_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface ReviewPromptState {
   /** Timestamp (ms) de la première ouverture — base du délai des 48 h. */
@@ -33,7 +33,7 @@ interface ReviewPromptState {
   hide: () => void;
   /** L'utilisateur a répondu « oui » → plus jamais de pré-question. */
   markRated: () => void;
-  /** L'utilisateur a répondu « pas trop » → on retente dans 120 jours. */
+  /** L'utilisateur a répondu « pas trop » → on retente dans 30 jours. */
   markDeclined: () => void;
 }
 

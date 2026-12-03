@@ -257,8 +257,8 @@ majeure.
 note, Play ne te classe pas, et l'utilisateur ne télécharge pas.
 
 Le code contient déjà le mécanisme (`store/reviewPromptStore.ts`) :
-- garde-fou : **5 leçons terminées** + **48 h** depuis la 1ʳᵉ ouverture,
-- 120 jours avant de re-demander après un refus,
+- garde-fou : **2 leçons terminées** + **48 h** depuis la 1ʳᵉ ouverture,
+- 30 jours avant de re-demander après un refus,
 - popup native (`expo-store-review`) après une pré-question à nous.
 
 **Ce qui est déjà bon.** Ce qu'il faut faire :

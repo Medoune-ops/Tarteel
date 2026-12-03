@@ -76,7 +76,7 @@ describe('canPrompt (garde-fous avant de demander une note)', () => {
     expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
   });
 
-  it('attend 120 jours avant de re-proposer après un refus', () => {
+  it('attend 30 jours avant de re-proposer après un refus', () => {
     makeEligible();
     useReviewPromptStore.getState().markDeclined();
     expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
