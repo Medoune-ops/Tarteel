@@ -87,8 +87,6 @@ export default function FinishScreen() {
     completedRef.current = true;
     const lessonId = params.lessonId;
     if (!lessonId) return; // maquette / pas de leçon réelle : rien à enregistrer
-    // Compteur local de leçons terminées : garde-fou de la demande de note.
-    useReviewPromptStore.getState().recordLesson();
     void (async () => {
       // Écrite AVANT l'appel réseau : même l'app coupée à cet instant ne perd rien.
       await enqueueCompletion({

@@ -2,16 +2,16 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-/** Nombre de leçons terminées avant de pouvoir proposer la notation. */
-export const MIN_LESSONS_BEFORE_PROMPT = 2;
+/** Nombre d'ouvertures de l'app avant de pouvoir proposer la notation. */
+export const MIN_APP_OPENS_BEFORE_PROMPT = 2;
 /** Délai avant de re-proposer à quelqu'un qui a répondu « pas trop » (30 j). */
 export const RETRY_AFTER_DECLINE_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface ReviewPromptState {
   /** Timestamp (ms) de la première ouverture (conservé pour compat). */
   firstSeenAt: number | null;
-  /** Leçons terminées depuis l'installation (compteur local, jamais remis à 0). */
-  lessonsCompleted: number;
+  /** Nombre d'ouvertures de l'app (compteur local, jamais remis à 0). */
+  appOpens: number;
   /** Timestamp de la dernière fois que la pré-question a été affichée. */
   lastPromptedAt: number | null;
   /** true dès que l'utilisateur a répondu « oui » → on ne redemande plus jamais. */
@@ -19,10 +19,8 @@ interface ReviewPromptState {
   /** Visibilité de la modale de pré-question. */
   visible: boolean;
 
-  /** À appeler au lancement : amorce `firstSeenAt` une seule fois. */
-  init: () => void;
-  /** +1 leçon terminée. */
-  recordLesson: () => void;
+  /** À appeler au lancement : enregistre une ouverture d'app. */
+  recordAppOpen: () => void;
   /** Tous les garde-fous sont-ils réunis pour proposer la notation ? */
   canPrompt: () => boolean;
   /** Ouvre la pré-question (suppose `canPrompt()` déjà vérifié). */
@@ -52,21 +50,21 @@ export const useReviewPromptStore = create<ReviewPromptState>()(
   persist(
     (set, get) => ({
       firstSeenAt: null,
-      lessonsCompleted: 0,
+      appOpens: 0,
       lastPromptedAt: null,
       hasRated: false,
       visible: false,
 
-      init: () => {
-        if (get().firstSeenAt == null) set({ firstSeenAt: Date.now() });
-      },
-
-      recordLesson: () => set((s) => ({ lessonsCompleted: s.lessonsCompleted + 1 })),
+      recordAppOpen: () =>
+        set((s) => ({
+          appOpens: s.appOpens + 1,
+          firstSeenAt: s.firstSeenAt ?? Date.now(),
+        })),
 
       canPrompt: () => {
-        const { hasRated, lessonsCompleted, lastPromptedAt } = get();
+        const { hasRated, appOpens, lastPromptedAt } = get();
         if (hasRated) return false;
-        if (lessonsCompleted < MIN_LESSONS_BEFORE_PROMPT) return false;
+        if (appOpens < MIN_APP_OPENS_BEFORE_PROMPT) return false;
         if (lastPromptedAt != null && Date.now() - lastPromptedAt < RETRY_AFTER_DECLINE_MS) return false;
         return true;
       },

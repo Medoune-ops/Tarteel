@@ -173,12 +173,12 @@ function usePendingGiftPolling() {
 }
 
 /**
- * Amorce la date de première ouverture (conservée pour compat, voir
- * reviewPromptStore).
+ * Enregistre une ouverture d'app pour le déclenchement de la demande de note
+ * (voir reviewPromptStore).
  */
-function useInitReviewPrompt() {
+function useRecordAppOpenForReview() {
   useEffect(() => {
-    useReviewPromptStore.getState().init();
+    useReviewPromptStore.getState().recordAppOpen();
   }, []);
 }
 
@@ -188,7 +188,7 @@ export default function AppLayout() {
   useRefreshMeOnForeground();
   useSyncPendingLessons();
   usePendingGiftPolling();
-  useInitReviewPrompt();
+  useRecordAppOpenForReview();
   // Règle 8 : l'entrée « Amis » n'existe que si le serveur l'a confirmé
   // (GET /config). Fail-closed tant que la config n'a pas répondu ou si elle
   // est désactivée → un deep link /f, /add ou /(app)/friends est redirigé.

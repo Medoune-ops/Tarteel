@@ -10,7 +10,7 @@
  */
 import {
   useReviewPromptStore,
-  MIN_LESSONS_BEFORE_PROMPT,
+  MIN_APP_OPENS_BEFORE_PROMPT,
   RETRY_AFTER_DECLINE_MS,
 } from '../store/reviewPromptStore';
 
@@ -18,7 +18,7 @@ import {
 function resetStore() {
   useReviewPromptStore.setState({
     firstSeenAt: null,
-    lessonsCompleted: 0,
+    appOpens: 0,
     lastPromptedAt: null,
     hasRated: false,
     visible: false,
@@ -28,7 +28,7 @@ function resetStore() {
 /** Place le store dans l'état « tous les garde-fous sont franchis ». */
 function makeEligible() {
   useReviewPromptStore.setState({
-    lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT,
+    appOpens: MIN_APP_OPENS_BEFORE_PROMPT,
     lastPromptedAt: null,
     hasRated: false,
   });
@@ -37,33 +37,23 @@ function makeEligible() {
 beforeEach(resetStore);
 
 describe('canPrompt (garde-fous avant de demander une note)', () => {
-  it('accepte dès que le nombre de leçons requis est atteint', () => {
+  it("accepte dès que l'utilisateur a ouvert l'app au moins 2 fois", () => {
     makeEligible();
     expect(useReviewPromptStore.getState().canPrompt()).toBe(true);
   });
 
-  it("accepte même juste après l'installation (pas de délai d'ancienneté)", () => {
-    useReviewPromptStore.setState({
-      firstSeenAt: null,
-      lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT,
-      lastPromptedAt: null,
-      hasRated: false,
-    });
-    expect(useReviewPromptStore.getState().canPrompt()).toBe(true);
-  });
-
-  it('refuse en dessous du nombre de leçons requis', () => {
+  it("refuse si l'utilisateur n'a ouvert l'app qu'une seule fois", () => {
     makeEligible();
-    useReviewPromptStore.setState({ lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT - 1 });
+    useReviewPromptStore.setState({ appOpens: MIN_APP_OPENS_BEFORE_PROMPT - 1 });
     expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
   });
 
   it('ne redemande JAMAIS à quelqu’un qui a déjà noté', () => {
     makeEligible();
     useReviewPromptStore.getState().markRated();
-    // Même très longtemps après, et quel que soit le nombre de leçons.
+    // Même très longtemps après, et quel que soit le nombre d'ouvertures.
     useReviewPromptStore.setState({
-      lessonsCompleted: 500,
+      appOpens: 500,
       lastPromptedAt: Date.now() - 10 * RETRY_AFTER_DECLINE_MS,
     });
     expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
@@ -93,23 +83,23 @@ describe('canPrompt (garde-fous avant de demander une note)', () => {
   });
 });
 
-describe('init / recordLesson', () => {
-  it('amorce firstSeenAt une seule fois', () => {
-    const { init } = useReviewPromptStore.getState();
-    init();
+describe('recordAppOpen', () => {
+  it("compte les ouvertures d'app cumulativement", () => {
+    const { recordAppOpen } = useReviewPromptStore.getState();
+    recordAppOpen();
+    recordAppOpen();
+    expect(useReviewPromptStore.getState().appOpens).toBe(2);
+  });
+
+  it('amorce firstSeenAt à la première ouverture sans la repousser ensuite', () => {
+    const { recordAppOpen } = useReviewPromptStore.getState();
+    recordAppOpen();
     const first = useReviewPromptStore.getState().firstSeenAt;
     expect(first).not.toBeNull();
 
-    // Un relancement de l'app ne doit pas repousser la date de référence.
-    init();
+    recordAppOpen();
     expect(useReviewPromptStore.getState().firstSeenAt).toBe(first);
-  });
-
-  it('compte les leçons terminées cumulativement', () => {
-    const { recordLesson } = useReviewPromptStore.getState();
-    recordLesson();
-    recordLesson();
-    expect(useReviewPromptStore.getState().lessonsCompleted).toBe(2);
+    expect(useReviewPromptStore.getState().appOpens).toBe(2);
   });
 });
 
