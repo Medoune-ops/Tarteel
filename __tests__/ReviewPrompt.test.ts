@@ -11,7 +11,6 @@
 import {
   useReviewPromptStore,
   MIN_LESSONS_BEFORE_PROMPT,
-  MIN_AGE_BEFORE_PROMPT_MS,
   RETRY_AFTER_DECLINE_MS,
 } from '../store/reviewPromptStore';
 
@@ -29,7 +28,6 @@ function resetStore() {
 /** Place le store dans l'état « tous les garde-fous sont franchis ». */
 function makeEligible() {
   useReviewPromptStore.setState({
-    firstSeenAt: Date.now() - MIN_AGE_BEFORE_PROMPT_MS - 1000,
     lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT,
     lastPromptedAt: null,
     hasRated: false,
@@ -39,29 +37,24 @@ function makeEligible() {
 beforeEach(resetStore);
 
 describe('canPrompt (garde-fous avant de demander une note)', () => {
-  it('accepte quand ancienneté et nombre de leçons sont atteints', () => {
+  it('accepte dès que le nombre de leçons requis est atteint', () => {
     makeEligible();
     expect(useReviewPromptStore.getState().canPrompt()).toBe(true);
   });
 
-  it("refuse tant que l'app est installée depuis moins de 48 h", () => {
-    makeEligible();
-    // Installé il y a 47 h : le seuil d'ancienneté n'est pas franchi.
-    useReviewPromptStore.setState({ firstSeenAt: Date.now() - 47 * 60 * 60 * 1000 });
-    expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
+  it("accepte même juste après l'installation (pas de délai d'ancienneté)", () => {
+    useReviewPromptStore.setState({
+      firstSeenAt: null,
+      lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT,
+      lastPromptedAt: null,
+      hasRated: false,
+    });
+    expect(useReviewPromptStore.getState().canPrompt()).toBe(true);
   });
 
   it('refuse en dessous du nombre de leçons requis', () => {
     makeEligible();
     useReviewPromptStore.setState({ lessonsCompleted: MIN_LESSONS_BEFORE_PROMPT - 1 });
-    expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
-  });
-
-  it("refuse si firstSeenAt n'a jamais été amorcé (pas d'ancienneté connue)", () => {
-    makeEligible();
-    // Sans date de première ouverture, on s'abstient au lieu de traiter l'app
-    // comme installée depuis toujours.
-    useReviewPromptStore.setState({ firstSeenAt: null });
     expect(useReviewPromptStore.getState().canPrompt()).toBe(false);
   });
 
@@ -107,9 +100,7 @@ describe('init / recordLesson', () => {
     const first = useReviewPromptStore.getState().firstSeenAt;
     expect(first).not.toBeNull();
 
-    // Un relancement de l'app ne doit pas repousser la date de référence,
-    // sinon le délai de 48 h redémarrerait à chaque ouverture et la note ne
-    // serait jamais demandée.
+    // Un relancement de l'app ne doit pas repousser la date de référence.
     init();
     expect(useReviewPromptStore.getState().firstSeenAt).toBe(first);
   });

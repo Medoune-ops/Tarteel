@@ -15,6 +15,7 @@ import GiftModal from '../../components/GiftModal';
 import MiniPlayer from '../../components/MiniPlayer';
 import PrayerShortcut from '../../components/PrayerShortcut';
 import ReviewPromptModal from '../../components/ReviewPromptModal';
+import AssistantMascotFab from '../../components/assistant/AssistantMascotFab';
 import { useGiftModalStore } from '../../store/giftModalStore';
 import { useReviewPromptStore } from '../../store/reviewPromptStore';
 
@@ -173,10 +174,8 @@ function usePendingGiftPolling() {
 }
 
 /**
- * Amorce la date de première ouverture, qui sert de base au délai de 48 h
- * avant toute demande de note (voir reviewPromptStore). Sans cet appel, le
- * compteur ne démarrerait qu'à la 1re leçon terminée et un utilisateur très
- * assidu pourrait voir la pré-question dès son premier jour.
+ * Amorce la date de première ouverture (conservée pour compat, voir
+ * reviewPromptStore).
  */
 function useInitReviewPrompt() {
   useEffect(() => {
@@ -243,9 +242,11 @@ export default function AppLayout() {
         <Stack.Screen name="revision" />
         <Stack.Screen name="docs" />
         <Stack.Screen name="lesson" />
+        <Stack.Screen name="assistant" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
       <PrayerShortcut />
       <MiniPlayer />
+      <AssistantMascotFab />
       <GiftModal />
       <ReviewPromptModal />
     </>

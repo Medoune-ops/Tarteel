@@ -192,16 +192,11 @@ const initialState = {
   lostStreak: 0,
   lostStreakDay: null as string | null,
   reminderHour: 19,
-  /*
-   * Activé par défaut, à 19 h.
-   *
-   * Ce n'est pas pour autant une notification imposée : rien n'est programmé
-   * tant que la permission système n'a pas été accordée (voir
-   * `restoreLocalNotifications`, qui ne programme que si elle l'est). Le
-   * réglage dit « si tu acceptes les notifications, tu veux ce rappel » ; la
-   * personne peut ensuite changer l'heure ou tout couper.
+  /**
+   * Rappel quotidien désactivé par défaut : l'utilisateur choisit lui-même
+   * s'il veut l'activer et à quelle heure (écran Notifications).
    */
-  dailyReminder: true,
+  dailyReminder: false,
   lastChestDay: null as string | null,
   claimedPodiums: [] as string[],
   dailyMinutes: 10,
