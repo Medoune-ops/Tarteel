@@ -15,7 +15,6 @@ import GiftModal from '../../components/GiftModal';
 import MiniPlayer from '../../components/MiniPlayer';
 import PrayerShortcut from '../../components/PrayerShortcut';
 import ReviewPromptModal from '../../components/ReviewPromptModal';
-import AssistantMascotFab from '../../components/assistant/AssistantMascotFab';
 import { useGiftModalStore } from '../../store/giftModalStore';
 import { useReviewPromptStore } from '../../store/reviewPromptStore';
 
@@ -242,11 +241,9 @@ export default function AppLayout() {
         <Stack.Screen name="revision" />
         <Stack.Screen name="docs" />
         <Stack.Screen name="lesson" />
-        <Stack.Screen name="assistant" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
       <PrayerShortcut />
       <MiniPlayer />
-      <AssistantMascotFab />
       <GiftModal />
       <ReviewPromptModal />
     </>
